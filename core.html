@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>It's Not that Deep</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23030710'/%3E%3Ccircle cx='32' cy='32' r='12' fill='%23000000'/%3E%3Cpath d='M8 34c14-18 34-18 48 0' fill='none' stroke='%2375f6d0' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="preload" as="image" href="assets/sprites/black-hole-hybrid.png?v=20260628-hybrid-v2">
+    <link rel="stylesheet" href="styles.css?v=20260824-spin-button-disabled">
+  </head>
+  <body>
+    <main class="game-shell" aria-label="It's Not that Deep game">
+      <canvas id="game" aria-label="2D space game canvas"></canvas>
+
+      <section class="hud" aria-label="Game status">
+        <div class="meter">
+          <span class="label">Mass</span>
+          <strong id="mass">12</strong>
+        </div>
+        <div class="meter">
+          <span class="label">Score</span>
+          <strong id="score">0</strong>
+        </div>
+        <div class="meter">
+          <span class="label">Stage</span>
+          <strong id="stage">Dust</strong>
+        </div>
+        <div class="meter meter-time">
+          <span class="label">Time</span>
+          <strong id="time">3:00</strong>
+        </div>
+        <div class="meter">
+          <span class="label">Combo</span>
+          <strong id="combo">x1.0</strong>
+        </div>
+        <div class="meter meter-rank">
+          <span class="label">Rank</span>
+          <strong id="rank">1st</strong>
+        </div>
+        <div class="meter meter-stability">
+          <span class="label">Stability</span>
+          <strong id="stability">100%</strong>
+        </div>
+        <div class="meter spin-meter">
+          <span class="label" id="spinLabel">Spin</span>
+          <strong id="spin">CW 0%</strong>
+          <div class="spin-track" aria-hidden="true">
+            <div id="spinBar" class="spin-bar"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="zone-strip" aria-label="Current zone">
+        <span id="zone">Dust Field</span>
+      </section>
+
+      <section id="campaignObjective" class="campaign-objective" aria-label="Campaign objective" hidden>
+        <span id="campaignChapter">Chapter 1 · Home System</span>
+        <strong id="campaignObjectiveTitle">Feed beyond the outer planets</strong>
+        <p id="campaignObjectiveText">Reach 60 mass before your rival strips the feeding lane.</p>
+        <div class="campaign-flow-hud" aria-label="Navigation flow">
+          <div class="campaign-flow-copy">
+            <span id="campaignAnomaly">Galactic current</span>
+            <strong id="campaignRoute">Uncommitted</strong>
+            <b id="campaignFlowValue">0%</b>
+          </div>
+          <div class="campaign-flow-track" aria-hidden="true">
+            <div id="campaignFlowBar" class="campaign-flow-bar"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="mapViewport" class="map-viewport" aria-label="System map" hidden>
+        <span>System Map</span>
+        <canvas id="mapCanvas" width="220" height="150" aria-label="Campaign system overview"></canvas>
+      </section>
+
+      <section class="leaderboard" aria-label="Score race leaderboard">
+        <div id="leaderboard"></div>
+      </section>
+
+      <section class="event-feed" aria-label="Space events">
+        <div id="eventFeed"></div>
+      </section>
+
+      <section id="notoriety" class="notoriety" aria-label="Civilization alert level">
+        <span class="label">Civilization Alert</span>
+        <div class="notoriety-stars" id="notorietyStars"></div>
+        <div class="notoriety-track" aria-hidden="true">
+          <div id="notorietyBar" class="notoriety-bar"></div>
+        </div>
+        <strong id="notorietyLevel">Hidden</strong>
+      </section>
+
+      <section id="absorptionBuffer" class="absorption-buffer" aria-label="Absorption buffer" hidden>
+        <div class="absorption-buffer-heading">
+          <span>Absorption Buffer</span>
+          <strong id="bufferWarning" aria-live="polite"></strong>
+          <span id="bufferCapacity">0/48</span>
+        </div>
+        <div
+          id="bufferTrack"
+          class="absorption-buffer-track"
+          role="progressbar"
+          aria-label="Absorption buffer capacity"
+          aria-valuemin="0"
+          aria-valuemax="16"
+          aria-valuenow="0"
+        >
+          <span id="bufferGreen" class="absorption-buffer-segment is-green"></span>
+          <span id="bufferNeutral" class="absorption-buffer-segment is-neutral"></span>
+          <span id="bufferRed" class="absorption-buffer-segment is-red"></span>
+        </div>
+        <div class="absorption-buffer-actions">
+          <button id="increaseSpin" type="button" disabled aria-disabled="true">Increase Spin</button>
+          <button id="craftProjectile" type="button" disabled aria-disabled="true">Craft Projectile</button>
+        </div>
+      </section>
+
+      <section class="ability-bar" aria-label="Black hole abilities">
+        <button id="pulse" type="button" title="Pulse" aria-label="Pulse">Pulse</button>
+        <button id="dash" type="button" title="Dash" aria-label="Dash">Dash</button>
+        <button id="repulsion" type="button" title="Repulsion Burst" aria-label="Repulsion Burst">Repel</button>
+        <button id="flipSpin" type="button" title="Reverse spin (X)" aria-label="Reverse black hole spin">Flip Spin</button>
+        <button id="launchMissile" type="button" title="Eject orbital ordnance toward cursor (Left-click or Space)" aria-label="Eject orbital ordnance" hidden>Eject</button>
+      </section>
+
+      <section id="clash" class="clash" hidden aria-label="Singularity clash">
+        <div class="clash-panel">
+          <span id="clashTitle">Singularity Clash</span>
+          <div class="clash-track">
+            <div id="clashMarker" class="clash-marker"></div>
+          </div>
+          <div id="clashSequence" class="clash-sequence" aria-label="Clash space bar challenge"></div>
+          <div class="clash-actions">
+            <span id="clashStatus">Hold left/right to pull. E pulses. Q repels.</span>
+          </div>
+        </div>
+      </section>
+
+      <section id="tutorialPrompt" class="tutorial-prompt" hidden aria-label="Tutorial prompt">
+        <div class="tutorial-prompt-panel">
+          <span id="tutorialStep">Tutorial</span>
+          <h2 id="tutorialTitle">Move</h2>
+          <p id="tutorialText">Press D to move.</p>
+          <div class="tutorial-prompt-actions">
+            <button id="tutorialContinue" type="button">Continue</button>
+            <button id="tutorialSkip" type="button">Skip Tutorial</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="controls" aria-label="Game controls">
+        <button id="audioToggle" type="button" title="Toggle audio" aria-label="Toggle audio">Audio</button>
+        <button id="pause" type="button" title="Pause" aria-label="Pause">||</button>
+        <button id="restart" type="button" title="Restart" aria-label="Restart">R</button>
+      </div>
+
+      <section id="overlay" class="overlay">
+        <div class="title-scene" aria-hidden="true">
+          <div class="title-starfield"></div>
+          <div class="title-nebula title-nebula-a"></div>
+          <div class="title-nebula title-nebula-b"></div>
+          <div class="title-orbit title-orbit-a"></div>
+          <div class="title-orbit title-orbit-b"></div>
+          <div class="title-singularity">
+            <span class="title-disk title-disk-a"></span>
+            <span class="title-disk title-disk-b"></span>
+            <span class="title-core"></span>
+          </div>
+        </div>
+        <div class="overlay-panel">
+          <div class="title-copy">
+            <p class="kicker" id="overlayKicker">It's Not that Deep</p>
+            <h1 id="overlayTitle">It's Not that Deep</h1>
+            <p class="title-subtitle" id="overlaySubtitle">Grow from a tiny singularity into a cosmic threat while rivals, civilizations, and unstable space push back.</p>
+          </div>
+          <div class="launch-panel">
+            <div class="map-menu" aria-label="Map selection">
+              <button id="randomMap" class="map-option is-selected" type="button">
+                <span>Random Map</span>
+                <small>Chaotic arena</small>
+              </button>
+              <button id="solarMap" class="map-option" type="button">
+                <span>Solar System</span>
+                <small>Scaled planets</small>
+              </button>
+              <button id="campaignMap" class="map-option" type="button">
+                <span>Campaign</span>
+                <small>Seven-sector journey</small>
+              </button>
+              <button id="combatTestMap" class="map-option" type="button">
+                <span>Combat Test</span>
+                <small>Compact one-on-one arena</small>
+              </button>
+              <button id="experimentsMap" class="map-option is-experiment" type="button">
+                <span>Gameplay Experiments</span>
+                <small>Five alternate black-hole modes</small>
+              </button>
+              <button class="map-option origin-experiment-link" type="button" onclick="window.location.href='origin-experiment.html'">
+                <span>How Far Can You Grow?</span>
+                <small>Quantum anomaly to galactic threat</small>
+              </button>
+            </div>
+            <div id="campaignLevelMenu" class="campaign-level-menu" hidden>
+              <div class="campaign-level-heading">
+                <div>
+                  <strong>Journey to the Galactic Core</strong>
+                  <small>Select any sector</small>
+                </div>
+                <div class="campaign-level-actions">
+                  <button id="campaignContinue" type="button" hidden>Continue Journey</button>
+                  <button id="campaignLevelBack" type="button">Back</button>
+                </div>
+              </div>
+              <div class="campaign-galaxy-map" role="group" aria-label="Milky Way campaign sectors">
+                <canvas id="campaignGalaxyCanvas" class="campaign-galaxy-canvas" aria-hidden="true"></canvas>
+                <div class="campaign-galaxy-haze" aria-hidden="true"></div>
+                <div class="campaign-galaxy-core" aria-hidden="true"></div>
+                <svg class="campaign-sector-route" viewBox="0 0 1000 620" preserveAspectRatio="none" aria-hidden="true">
+                  <path d="M 100 465 C 95 300 130 190 220 174 S 335 92 400 93 S 665 115 730 174 S 835 330 780 415 S 655 520 570 484 S 500 385 500 310" />
+                </svg>
+                <div id="campaignLevelGrid" class="campaign-level-grid"></div>
+                <span class="campaign-map-rim" aria-hidden="true">Galactic rim</span>
+                <span class="campaign-map-center" aria-hidden="true">Galactic center</span>
+              </div>
+            </div>
+            <div id="experimentMenu" class="experiment-menu" hidden>
+              <div class="campaign-level-heading">
+                <div>
+                  <strong>Black Hole Laboratory</strong>
+                  <small>Choose a disposable gameplay experiment</small>
+                </div>
+                <button id="experimentBack" type="button">Back</button>
+              </div>
+              <div id="experimentGrid" class="experiment-grid" role="group" aria-label="Gameplay experiments"></div>
+            </div>
+            <button class="multiplayer-coming-soon" type="button" disabled>Multiplayer (coming soon)</button>
+            <button id="menuAudio" class="menu-audio" type="button">Enable Audio</button>
+            <button id="campaignTutorial" class="secondary-start" type="button" hidden>Campaign Tutorial</button>
+            <button id="start" type="button">Begin Collapse</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <audio id="soundtrack" src="audio/Orbit_Moss.mp3" preload="auto" loop></audio>
+    <script src="game.js?v=20261220-origin-journey"></script>
+  </body>
+</html>

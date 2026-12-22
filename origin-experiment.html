@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>How Far Can You Grow? · It's Not That Deep</title>
+    <link rel="stylesheet" href="origin-experiment.css?v=20261217-zoom-polish-1" />
+  </head>
+  <body>
+    <main class="origin-shell">
+      <canvas id="originGame" tabindex="0" aria-label="Origin Experiment game"></canvas>
+      <header class="origin-hud">
+        <nav class="origin-nav">
+          <a class="back-link" href="core.html">← Main menu</a>
+          <button id="levelMenuButton" type="button">Levels</button>
+          <button id="originAudioButton" type="button" aria-pressed="false">Music Off</button>
+        </nav>
+        <div class="scale-readout">
+          <small id="chapter">CONTAINMENT SCALE 01</small>
+          <strong id="scaleName">Quantum Foam</strong>
+          <span id="scaleMeasure">Event horizon: 10⁻³⁵ m</span>
+        </div>
+        <div class="mass-readout">
+          <small>SIMULATED MASS</small>
+          <strong id="massValue">1.00</strong>
+          <div class="growth-track"><i id="growthBar"></i></div>
+        </div>
+      </header>
+      <section class="objective-card">
+        <small id="location">ALIEN LABORATORY · CONTAINMENT CORE</small>
+        <strong id="objective">Consume quantum fluctuations</strong>
+        <p id="hint">Move with WASD or the arrow keys. Dash with Shift.</p>
+      </section>
+      <aside class="scale-ladder" id="scaleLadder" aria-label="Scale progression"></aside>
+      <section class="origin-intro" id="intro">
+        <p class="eyebrow">HOW FAR CAN YOU GROW?</p>
+        <h1>Choose your <em>scale.</em></h1>
+        <p>Play the entire journey from quantum anomaly to galactic threat, or jump directly into any level.</p>
+        <button id="playAllOrigin" class="play-everything" type="button">
+          <b>Play Everything</b>
+          <span>Start at Quantum Foam and grow through all ten scales</span>
+        </button>
+        <small class="level-divider">OR SELECT AN INDIVIDUAL LEVEL</small>
+        <div class="level-select" id="levelSelect" role="group" aria-label="Select a level"></div>
+        <div class="selected-level-copy">
+          <small id="selectedLevelLocation">ALIEN LABORATORY · CONTAINMENT CORE</small>
+          <strong id="selectedLevelName">01 · Quantum Foam</strong>
+          <span id="selectedLevelObjective">Consume quantum fluctuations</span>
+        </div>
+        <button id="beginOrigin" type="button">Enter Quantum Foam</button>
+        <span>WASD / arrows to move · Shift to dash · Space to pulse</span>
+      </section>
+      <div class="transition-card" id="transitionCard" hidden>
+        <small>SCALE BREACH</small>
+        <strong id="transitionTitle">Atomic Scale</strong>
+        <span id="transitionCopy">The containment microscope can no longer resolve you.</span>
+      </div>
+      <section class="origin-ending" id="ending" hidden>
+        <p class="eyebrow">PROTOTYPE COMPLETE</p>
+        <h2>The galaxy is no longer<br /><em>the environment.</em></h2>
+        <p>It is food.</p>
+        <div class="run-summary" id="runSummary">Calculating the damage…</div>
+        <button id="replayOrigin" type="button">Collapse Again</button>
+        <a href="core.html">Return to main menu</a>
+      </section>
+    </main>
+    <audio id="originMusic" src="audio/Orbit_Moss.mp3" preload="auto" loop></audio>
+    <script src="origin-experiment.js?v=20261217-zoom-polish-5"></script>
+  </body>
+</html>
+

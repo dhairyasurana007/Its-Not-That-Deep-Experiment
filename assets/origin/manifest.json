@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "camera": "strict-top-down-orthographic",
+  "style": "campaign-dark-neon-canvas",
+  "atlases": {
+    "labArchitecture": {
+      "file": "lab-architecture-atlas.png",
+      "purpose": "Laboratory floors, corridors, walls, doors, windows, chamber segments, and damaged architecture"
+    },
+    "labMachinery": {
+      "file": "lab-machinery-atlas.png",
+      "purpose": "Containment equipment, antimatter interceptors, consoles, specimens, power systems, props, and debris"
+    },
+    "stationArchitecture": {
+      "file": "station-architecture-atlas.png",
+      "purpose": "Station decks, corridors, hull, hangars, habitation, command, reactor, docking, and breach modules"
+    },
+    "stationMachinery": {
+      "file": "station-machinery-atlas.png",
+      "purpose": "Station machinery, furniture, cargo, ships, escape pods, exterior equipment, and damaged variants"
+    },
+    "characters": {
+      "file": "alien-crew-security-atlas.png",
+      "purpose": "Scientists, crew, civilians, guards, drones, robots, and overhead movement or panic poses"
+    },
+    "destructionVfx": {
+      "file": "destruction-vfx-atlas.png",
+      "purpose": "Damage decals, hull breaches, sparks, energy impacts, debris, leaks, and progressive destruction states"
+    }
+  },
+  "integrationStatus": "source-atlases-only",
+  "notes": "Approved visual direction converted into source sheets. Individual sprite bounds and runtime atlas metadata still need to be authored during integration."
+}
