@@ -104,7 +104,11 @@ function renderLevelSelect(){
   const selected=stages[selectedStartStage];selectedLevelLocation.textContent=selected.location;selectedLevelName.textContent=`${String(selectedStartStage+1).padStart(2,"0")} · ${selected.name}`;selectedLevelObjective.textContent=selected.objective;beginOriginButton.textContent=`Enter ${selected.name}`;
 }
 function addStructure(x,y,w,h,label,color,massScale=.16){structures.push({x,y,w,h,label,color,mass:stageStartMass(stageIndex)*massScale,radius:Math.hypot(w,h)*.42});}
-function addRoom(x,y,w,h,label,color){mapRooms.push({x,y,w,h,label,color,integrity:1,destroyed:false});}
+function addRoom(x,y,w,h,label,color){
+  const tiles=[];const cols=Math.ceil(w/72),rows=Math.ceil(h/72);
+  for(let row=0;row<rows;row++)for(let col=0;col<cols;col++)tiles.push({x:x+col*w/cols,y:y+row*h/rows,w:w/cols,h:h/rows});
+  mapRooms.push({x,y,w,h,label,color,tiles,integrity:1,destroyed:false});
+}
 function buildApparatusLasers(){
   antimatterLasers=[];
   const layouts=[{x:0,y:330,angle:0,length:world.width},{x:0,y:900,angle:0,length:world.width},{x:580,y:0,angle:Math.PI/2,length:world.height},{x:1780,y:0,angle:Math.PI/2,length:world.height},{x:330,y:80,angle:.58,length:2500}];
@@ -159,7 +163,7 @@ function buildStationMap(){
   addRoomMatter(mapRooms[1],28,"habitat cluster",.05,7,181);addRoomMatter(mapRooms[4],22,"cargo pallet",.11,13,191);addRoomMatter(mapRooms[5],18,"escape craft",.09,12,201);addRoomMatter(mapRooms[6],20,"fabrication assembly",.1,12,211);addRoomMatter(mapRooms[7],16,"reactor core",.16,15,221);addRoomMatter(mapRooms[8],20,"escape pod",.085,11,231);
   addCivilians(96,"station crew","#83d6ff");player.x=world.width/2;player.y=world.height/2;
 }
-function buildStageMap(){mapRooms=[];structures=[];civilians=[];damageMarks=[];antimatterLasers=[];world.width=2600;world.height=1800;if(stageIndex===4)buildApparatusLasers();if(stageIndex===5)buildLaboratoryMap();if(stageIndex===6)buildStationMap();mapTotalTargets=objects.length+enemies.length+structures.length+civilians.length+(stageIndex===6?mapRooms.filter(room=>!room.label.includes("TRANSIT")).length:0);}
+function buildStageMap(){mapRooms=[];structures=[];civilians=[];damageMarks=[];antimatterLasers=[];world.width=2600;world.height=1800;if(stageIndex===4)buildApparatusLasers();if(stageIndex===5)buildLaboratoryMap();if(stageIndex===6)buildStationMap();mapTotalTargets=objects.length+enemies.length+structures.length+civilians.length+((stageIndex===5||stageIndex===6)?mapRooms.reduce((sum,room)=>sum+room.tiles.length,0):0);}
 function makeObjects(){
   const s=stages[stageIndex]; objects=[]; enemies=[]; projectiles=[]; effects=[]; motes=[];mapRooms=[];structures=[];civilians=[];damageMarks=[];
   world.width=stageIndex===5?5200:stageIndex===6?6200:2600;world.height=stageIndex===5?3400:stageIndex===6?4000:1800;
@@ -184,7 +188,7 @@ function makeObjects(){
   buildStageMap();
   if(stageIndex===5){const cx=mapRooms[0].x+mapRooms[0].w/2,cy=mapRooms[0].y+mapRooms[0].h/2;enemies.forEach((enemy,i)=>{if(i<10){const a=i/10*Math.PI*2;enemy.x=cx+Math.cos(a)*485;enemy.y=cy+Math.sin(a)*365;enemy.label="antimatter sentry";enemy.behavior="turret";enemy.speed=55;}else{enemy.x=mapRooms[3].x+120+seeded(i,101)*(mapRooms[3].w-240);enemy.y=mapRooms[3].y+120+seeded(i,102)*(mapRooms[3].h-240);enemy.label="security guard";}});}
 }
-function mapRemainingTargets(){return objects.length+enemies.length+structures.length+civilians.length+(stageIndex===6?mapRooms.filter(room=>!room.destroyed&&!room.label.includes("TRANSIT")).length:0);}
+function mapRemainingTargets(){return objects.length+enemies.length+structures.length+civilians.length+((stageIndex===5||stageIndex===6)?mapRooms.reduce((sum,room)=>sum+room.tiles.length,0):0);}
 function mapDestructionProgress(){return mapTotalTargets?1-mapRemainingTargets()/mapTotalTargets:0;}
 function updateUi(){
   const s=stages[stageIndex], start=stageStartMass(stageIndex), end=stageEndMass(stageIndex);
@@ -232,26 +236,23 @@ function updateStageMap(dt){
     alien.bubbleLife=Math.max(0,alien.bubbleLife-dt);
     const cap=panic?290:85,speed=Math.hypot(alien.vx,alien.vy)||1;if(speed>cap){alien.vx=alien.vx/speed*cap;alien.vy=alien.vy/speed*cap;}
     const drag=Math.pow(.91,dt*60);alien.vx*=drag;alien.vy*=drag;alien.x=Math.max(35,Math.min(world.width-35,alien.x+alien.vx*dt));alien.y=Math.max(35,Math.min(world.height-35,alien.y+alien.vy*dt));
-    if(dist<player.radius+alien.radius){feed(alien.mass,alien.color,alien.x,alien.y,alien.radius*2);return false;}return true;
+    if(dist<player.radius+alien.radius&&player.radius*1.64>alien.radius*2.9){feed(alien.mass,alien.color,alien.x,alien.y,alien.radius*2);return false;}return true;
   });
   structures=structures.filter(part=>{
     const nearestX=Math.max(part.x-part.w/2,Math.min(player.x,part.x+part.w/2));
     const nearestY=Math.max(part.y-part.h/2,Math.min(player.y,part.y+part.h/2));
     const dx=player.x-nearestX,dy=player.y-nearestY,dist=Math.hypot(dx,dy);
     if(dist>=player.radius)return true;
-    if(player.mass>part.mass*.82){feed(part.mass*.28,part.color,part.x,part.y,part.radius);damageMarks.push({x:part.x,y:part.y,r:Math.min(90,18+part.radius*.35),angle:seeded(damageMarks.length,94)*6.28,color:part.color});cameraKick=Math.min(1,cameraKick+.2);return false;}
+    if(player.radius*1.64>Math.max(part.w,part.h)*((part.label==="bulkhead"||part.label==="hull conduit")?1:part.label.includes("interceptor")?1.85:1.35)){feed(part.mass*.28,part.color,part.x,part.y,part.radius);damageMarks.push({x:part.x,y:part.y,r:Math.min(90,18+part.radius*.35),angle:seeded(damageMarks.length,94)*6.28,color:part.color});return false;}
     const safe=Math.max(1,dist),push=player.radius-dist+4;player.x+=dx/safe*push;player.y+=dy/safe*push;player.vx*=.35;player.vy*=.35;return true;
   });
-  if(stageIndex===6){
-    for(const room of mapRooms){
-      if(room.destroyed||room.label.includes("TRANSIT"))continue;
-      const inside=player.x>room.x-player.radius&&player.x<room.x+room.w+player.radius&&player.y>room.y-player.radius&&player.y<room.y+room.h+player.radius;
-      if(!inside||player.mass<stageStartMass(stageIndex)*1.18)continue;
-      const localStructures=structures.filter(part=>part.x>room.x&&part.x<room.x+room.w&&part.y>room.y&&part.y<room.y+room.h).length;
-      const localMatter=objects.filter(o=>o.x>room.x&&o.x<room.x+room.w&&o.y>room.y&&o.y<room.y+room.h).length;
-      if(localStructures+localMatter<8||player.radius>95){room.integrity-=dt*(.22+player.radius/520);cameraKick=Math.min(1,cameraKick+dt*.16);if(Math.random()<dt*14)damageMarks.push({x:player.x+(Math.random()-.5)*player.radius*2,y:player.y+(Math.random()-.5)*player.radius*2,r:35+Math.random()*70,angle:Math.random()*6.28,color:"#ff784f"});}
-      if(room.integrity<=0){room.destroyed=true;feed(stageStartMass(stageIndex)*.38,"#79c7ff",room.x+room.w/2,room.y+room.h/2,Math.min(room.w,room.h)*.35);effects.push({x:room.x+room.w/2,y:room.y+room.h/2,color:"#ff8c5a",life:1.25,max:1.25,r:180});}
-    }
+  for(const room of mapRooms){
+    room.tiles=room.tiles.filter(tile=>{
+      const cx=tile.x+tile.w/2,cy=tile.y+tile.h/2;
+      if(player.radius*1.64<=Math.max(tile.w,tile.h)||Math.hypot(cx-player.x,cy-player.y)>player.radius*.82)return true;
+      feed(stageStartMass(stageIndex)*.004,room.color,cx,cy,Math.max(tile.w,tile.h)*.5);return false;
+    });
+    room.destroyed=room.tiles.length===0;
   }
 }
 function killPlayerWithAntimatter(){
@@ -264,7 +265,7 @@ function updateAntimatterLasers(dt){
 }
 function stageReadyForBreach(){
   if(stageIndex===5)return mapDestructionProgress()>=.68&&player.mass>=stageStartMass(stageIndex)*1.9;
-  if(stageIndex===6)return mapDestructionProgress()>=.64&&player.mass>=stageStartMass(stageIndex)*1.9;
+  if(stageIndex===6)return mapDestructionProgress()>=.98&&player.mass>=stageStartMass(stageIndex)*1.9;
   return player.mass>=stageEndMass(stageIndex);
 }
 
@@ -288,13 +289,13 @@ function update(dt){
     if(od<captureRange){const pull=(1-od/captureRange)*(210+player.radius*2.4)*dashVacuum;o.vx+=ox/od*pull*dt;o.vy+=oy/od*pull*dt;}
     o.x+=o.vx*dt;o.y+=o.vy*dt;o.phase+=dt;if(o.x<20||o.x>world.width-20)o.vx*=-1;if(o.y<20||o.y>world.height-20)o.vy*=-1;
   }
-  objects=objects.filter(o=>{if(Math.hypot(o.x-player.x,o.y-player.y)<player.radius+o.radius){feed(o.mass,stages[stageIndex].palette[2],o.x,o.y,o.radius);return false;}return true;});
+  objects=objects.filter(o=>{if(Math.hypot(o.x-player.x,o.y-player.y)<player.radius+o.radius&&(!(stageIndex===5||stageIndex===6)||player.radius*1.64>o.radius*(stageIndex===6?3.1:2.8))){feed(o.mass,stages[stageIndex].palette[2],o.x,o.y,o.radius);return false;}return true;});
   updateAntimatterLasers(dt);
   updateStageMap(dt);
   enemies=enemies.filter((enemy,index)=>{
     enemy.contact=Math.max(0,enemy.contact-dt);enemy.phase+=dt*2;
     const ex=player.x-enemy.x,ey=player.y-enemy.y,dist=Math.max(1,Math.hypot(ex,ey));
-    const playerDominates=player.mass>enemy.mass*1.18;
+    const playerDominates=((stageIndex===5||stageIndex===6)?player.radius*1.64>enemy.radius*2.7:player.mass>enemy.mass*1.18);
     let drive=playerDominates?-1:1;
     if(enemy.behavior==="orbit") drive=playerDominates?-1:.52;
     if(enemy.behavior==="turret") drive=dist>520?.35:dist<330?-.5:0;
@@ -431,29 +432,11 @@ function drawStructureArtwork(part,p,w,h){
 function drawStageMap(c){
   if(stageIndex!==5&&stageIndex!==6)return;
   ctx.save();
-  const deckTopLeft=screen({x:90,y:110},c),deckBottomRight=screen({x:world.width-90,y:world.height-110},c),deckW=deckBottomRight.x-deckTopLeft.x,deckH=deckBottomRight.y-deckTopLeft.y;
-  ctx.fillStyle=stageIndex===5?"rgba(8,17,25,.82)":"rgba(6,13,24,.9)";ctx.strokeStyle=stageIndex===5?"rgba(255,180,94,.36)":"rgba(103,200,255,.42)";ctx.lineWidth=Math.max(2,7*c.zoom);ctx.beginPath();ctx.roundRect(deckTopLeft.x,deckTopLeft.y,deckW,deckH,Math.max(18,150*c.zoom));ctx.fill();ctx.stroke();
-  const hub=mapRooms[0],hubCenter=screen({x:hub.x+hub.w/2,y:hub.y+hub.h/2},c);for(let i=1;i<(stageIndex===5?mapRooms.length:9);i++){const room=mapRooms[i],center=screen({x:room.x+room.w/2,y:room.y+room.h/2},c);ctx.strokeStyle=stageIndex===5?"#152a34":"#10283b";ctx.lineWidth=Math.max(28,170*c.zoom);ctx.beginPath();ctx.moveTo(hubCenter.x,hubCenter.y);ctx.lineTo(center.x,center.y);ctx.stroke();ctx.strokeStyle=stageIndex===5?"rgba(255,185,92,.28)":"rgba(103,200,255,.32)";ctx.lineWidth=Math.max(1,4*c.zoom);ctx.setLineDash([18*c.zoom,22*c.zoom]);ctx.stroke();ctx.setLineDash([]);}
-  for(const room of mapRooms){
-    const p=screen({x:room.x,y:room.y},c),w=room.w*c.zoom,h=room.h*c.zoom;
-    if(room.destroyed){
-      ctx.globalAlpha=.28;ctx.fillStyle="#04070b";ctx.fillRect(p.x,p.y,w,h);ctx.strokeStyle="rgba(255,102,68,.34)";ctx.lineWidth=Math.max(1,3*c.zoom);ctx.setLineDash([22*c.zoom,18*c.zoom]);ctx.strokeRect(p.x,p.y,w,h);ctx.setLineDash([]);
-      ctx.globalAlpha=.5;ctx.fillStyle="#ff805a";ctx.font=`bold ${Math.max(8,12*c.zoom)}px ui-monospace,monospace`;ctx.fillText(`${room.label} · CONSUMED`,p.x+18*c.zoom,p.y+28*c.zoom);continue;
-    }
-    ctx.fillStyle=room.color;ctx.globalAlpha=.92;ctx.fillRect(p.x,p.y,w,h);
-    drawRoomArtwork(room,p,w,h);
-    if(stageIndex===6&&room.integrity<1){ctx.globalAlpha=(1-room.integrity)*.72;ctx.fillStyle="#020307";ctx.fillRect(p.x,p.y,w,h);ctx.globalAlpha=.82;ctx.strokeStyle="#ff7950";ctx.lineWidth=Math.max(1,5*c.zoom);for(let i=0;i<5;i++){const sx=p.x+w*seeded(i+Math.floor(room.x),251),sy=p.y+h*seeded(i+Math.floor(room.y),252);ctx.beginPath();ctx.moveTo(sx-w*.08,sy-h*.08);ctx.lineTo(sx,sy);ctx.lineTo(sx+w*.11,sy-h*.04);ctx.stroke();}}
-    ctx.globalAlpha=.22;ctx.strokeStyle=stageIndex===5?"#ffcb84":"#7bcaff";ctx.lineWidth=1;
-    const grid=Math.max(34,90*c.zoom);for(let x=p.x+grid;x<p.x+w;x+=grid){ctx.beginPath();ctx.moveTo(x,p.y);ctx.lineTo(x,p.y+h);ctx.stroke();}for(let y=p.y+grid;y<p.y+h;y+=grid){ctx.beginPath();ctx.moveTo(p.x,y);ctx.lineTo(p.x+w,y);ctx.stroke();}
-    ctx.globalAlpha=.75;ctx.fillStyle="#d8f4ff";ctx.font=`bold ${Math.max(8,12*c.zoom)}px ui-monospace,monospace`;ctx.fillText(room.label,p.x+18*c.zoom,p.y+28*c.zoom);
-    const pulse=.45+Math.sin(elapsed*5+room.x*.01)*.3;ctx.globalAlpha=pulse;ctx.fillStyle="#ff4e59";ctx.shadowColor="#ff3348";ctx.shadowBlur=15;ctx.beginPath();ctx.arc(p.x+w-22*c.zoom,p.y+22*c.zoom,Math.max(2,6*c.zoom),0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
-    ctx.globalAlpha=.8;ctx.strokeStyle=stageIndex===5?"#ffc15e":"#67c8ff";ctx.lineWidth=Math.max(1,2*c.zoom);
-    if(room.label.includes("CONTAINMENT")){ctx.beginPath();ctx.arc(p.x+w*.5,p.y+h*.5,Math.min(w,h)*.22,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.arc(p.x+w*.5,p.y+h*.5,Math.min(w,h)*.31,0,Math.PI*2);ctx.stroke();}
-    if(room.label.includes("SPECIMEN")){for(let i=0;i<3;i++){const tx=p.x+w*(.25+i*.25),ty=p.y+h*.52,tw=Math.max(8,70*c.zoom),th=Math.max(14,170*c.zoom);ctx.fillStyle="rgba(85,245,220,.18)";ctx.fillRect(tx-tw/2,ty-th/2,tw,th);ctx.strokeRect(tx-tw/2,ty-th/2,tw,th);ctx.fillStyle="#92ffe6";ctx.beginPath();ctx.arc(tx,ty+Math.sin(elapsed+i)*th*.12,Math.max(2,10*c.zoom),0,Math.PI*2);ctx.fill();}}
-    if(room.label.includes("COMMAND")||room.label.includes("ESCAPE CONTROL")){for(let i=0;i<4;i++){const sx=p.x+w*(.18+i*.21),sy=p.y+h*.3;ctx.fillStyle=i%2?"#ffb45e":"#62e8ff";ctx.fillRect(sx,sy,Math.max(12,95*c.zoom),Math.max(6,42*c.zoom));ctx.fillStyle="rgba(255,255,255,.7)";ctx.fillRect(sx+5*c.zoom,sy+7*c.zoom,Math.max(4,42*c.zoom),Math.max(1,3*c.zoom));}}
-    if(room.label.includes("REACTOR")){const rx=p.x+w*.5,ry=p.y+h*.53,rr=Math.min(w,h)*.2;ctx.strokeStyle="#ff7a4d";ctx.lineWidth=Math.max(2,7*c.zoom);for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(rx,ry,rr*(.55+i*.24),elapsed*(i%2?1:-1),elapsed*(i%2?1:-1)+Math.PI*1.35);ctx.stroke();}}
-    if(room.label.includes("EVACUATION")||room.label.includes("DOCKING")){ctx.fillStyle="#ffdc70";ctx.font=`bold ${Math.max(10,24*c.zoom)}px sans-serif`;ctx.textAlign="center";ctx.fillText("⇢  ⇢  ESCAPE  ⇢  ⇢",p.x+w*.5,p.y+h*.56);ctx.textAlign="start";}
-    if(stageIndex===6){ctx.globalAlpha=.55;ctx.fillStyle="#9de8ff";for(let i=0;i<6;i++){ctx.fillRect(p.x+w*(.08+i*.16),p.y+8*c.zoom,Math.max(3,32*c.zoom),Math.max(2,8*c.zoom));}}
+  for(const room of mapRooms)for(const tile of room.tiles){
+    const p=screen(tile,c),w=tile.w*c.zoom,h=tile.h*c.zoom;
+    ctx.fillStyle=room.color;ctx.fillRect(p.x,p.y,w,h);
+    ctx.strokeStyle="rgba(120,200,230,.25)";ctx.lineWidth=1;ctx.strokeRect(p.x+1,p.y+1,w-2,h-2);
+    ctx.fillStyle="rgba(130,225,255,.18)";ctx.fillRect(p.x+5,p.y+5,Math.max(1,w-10),2);
   }
   ctx.globalAlpha=1;
   for(const mark of damageMarks){const p=screen(mark,c),r=mark.r*c.zoom;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(mark.angle);const scorch=ctx.createRadialGradient(0,0,0,0,0,r);scorch.addColorStop(0,"rgba(0,0,0,.9)");scorch.addColorStop(.55,"rgba(55,20,18,.62)");scorch.addColorStop(1,"rgba(255,95,45,0)");ctx.fillStyle=scorch;ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();if(art.destruction.complete&&art.destruction.naturalWidth){const variant=Math.abs(Math.floor(mark.angle*10))%4;ctx.globalAlpha=.9;ctx.drawImage(art.destruction,variant*100,220,100,115,-r,-r,r*2,r*2);}ctx.strokeStyle=mark.color;ctx.globalAlpha=.55;for(let i=0;i<5;i++){ctx.rotate(1.25);ctx.beginPath();ctx.moveTo(r*.2,0);ctx.lineTo(r*(.65+i*.06),Math.sin(i)*r*.22);ctx.stroke();}ctx.restore();}
