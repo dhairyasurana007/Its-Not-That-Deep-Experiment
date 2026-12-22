@@ -173,7 +173,7 @@
           <div class="title-copy">
             <p class="kicker" id="overlayKicker">It's Not that Deep</p>
             <h1 id="overlayTitle">It's Not that Deep</h1>
-            <p class="title-subtitle" id="overlaySubtitle">Grow from a tiny singularity into a cosmic threat while rivals, civilizations, and unstable space push back.</p>
+            <p class="title-subtitle">Grow from a tiny singularity into a cosmic threat while rivals, civilizations, and unstable space push back.</p>
           </div>
           <div class="launch-panel">
             <div class="map-menu" aria-label="Map selection">
@@ -193,10 +193,6 @@
                 <span>Combat Test</span>
                 <small>Compact one-on-one arena</small>
               </button>
-              <button id="experimentsMap" class="map-option is-experiment" type="button">
-                <span>Gameplay Experiments</span>
-                <small>Five alternate black-hole modes</small>
-              </button>
               <button class="map-option origin-experiment-link" type="button" onclick="window.location.href='origin-experiment.html'">
                 <span>How Far Can You Grow?</span>
                 <small>Quantum anomaly to galactic threat</small>
@@ -208,10 +204,7 @@
                   <strong>Journey to the Galactic Core</strong>
                   <small>Select any sector</small>
                 </div>
-                <div class="campaign-level-actions">
-                  <button id="campaignContinue" type="button" hidden>Continue Journey</button>
-                  <button id="campaignLevelBack" type="button">Back</button>
-                </div>
+                <button id="campaignLevelBack" type="button">Back</button>
               </div>
               <div class="campaign-galaxy-map" role="group" aria-label="Milky Way campaign sectors">
                 <canvas id="campaignGalaxyCanvas" class="campaign-galaxy-canvas" aria-hidden="true"></canvas>
@@ -225,16 +218,6 @@
                 <span class="campaign-map-center" aria-hidden="true">Galactic center</span>
               </div>
             </div>
-            <div id="experimentMenu" class="experiment-menu" hidden>
-              <div class="campaign-level-heading">
-                <div>
-                  <strong>Black Hole Laboratory</strong>
-                  <small>Choose a disposable gameplay experiment</small>
-                </div>
-                <button id="experimentBack" type="button">Back</button>
-              </div>
-              <div id="experimentGrid" class="experiment-grid" role="group" aria-label="Gameplay experiments"></div>
-            </div>
             <button class="multiplayer-coming-soon" type="button" disabled>Multiplayer (coming soon)</button>
             <button id="menuAudio" class="menu-audio" type="button">Enable Audio</button>
             <button id="campaignTutorial" class="secondary-start" type="button" hidden>Campaign Tutorial</button>
@@ -245,6 +228,6 @@
     </main>
 
     <audio id="soundtrack" src="audio/Orbit_Moss.mp3" preload="auto" loop></audio>
-    <script src="game.js?v=20261220-origin-journey"></script>
+    <script src="game.js?v=20261218-origin-handoff"></script>
   </body>
 </html>

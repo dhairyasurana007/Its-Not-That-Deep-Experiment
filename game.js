@@ -13921,6 +13921,15 @@ if (launchMode === "origin-planetary") {
   pauseButton.textContent = "||";
   history.replaceState(null, "", window.location.pathname);
   updateAmbientAudio();
+  if (sessionStorage.getItem("originPlanetaryHandoff")) {
+    sessionStorage.removeItem("originPlanetaryHandoff");
+    const handoff = document.createElement("div");
+    handoff.style.cssText = "position:fixed;z-index:9999;inset:0;pointer-events:none;background:radial-gradient(circle at 76% 70%,rgba(55,121,181,.85),rgba(5,11,25,.98) 30%,#01030a 74%);opacity:1;transform:scale(.72);transition:opacity 1.1s ease,transform 1.1s cubic-bezier(.15,.8,.22,1)";
+    handoff.innerHTML = '<div style="position:absolute;left:50%;top:50%;translate:-50% -50%;color:#fff;font:800 clamp(22px,4vw,52px) system-ui;letter-spacing:.28em;text-shadow:0 0 28px #78cbff">INNER ORBIT</div>';
+    document.body.appendChild(handoff);
+    requestAnimationFrame(() => requestAnimationFrame(() => { handoff.style.opacity = "0"; handoff.style.transform = "scale(.42)"; }));
+    setTimeout(() => handoff.remove(), 1200);
+  }
 }
 draw();
 requestAnimationFrame(frame);

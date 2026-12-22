@@ -79,6 +79,13 @@ button, a { font: inherit; }
 .transition-card span { color: #a9b9c1; }
 @keyframes breach { 0%{opacity:0;transform:translate(-50%,-10px) scale(.96)} 15%,75%{opacity:1;transform:translate(-50%,0) scale(1)} 100%{opacity:0;transform:translate(-50%,-10px) scale(1.02)} }
 
+.planetary-handoff { position: fixed; z-index: 20; inset: 0; overflow: hidden; display: grid; place-content: center; text-align: center; background: radial-gradient(circle at 50% 50%,#183e64 0,#06101e 38%,#01030a 76%); opacity: 0; transform: scale(1.35); transition: opacity .25s,transform 1.2s cubic-bezier(.15,.8,.22,1); pointer-events: none; }
+.planetary-handoff.is-active { opacity: 1; transform: scale(.72); }
+.planetary-handoff strong { z-index: 2; color: white; letter-spacing: .28em; font-size: clamp(22px,4vw,52px); text-shadow: 0 0 28px #78cbff; }
+.planetary-handoff span { z-index: 2; color: #9bcbea; margin-top: 8px; letter-spacing: .12em; }
+.handoff-station { position: absolute; width: 38vmin; height: 16vmin; left: 50%; top: 50%; translate: -50% -50%; background: linear-gradient(90deg,transparent 0 8%,#6ea6c9 8% 18%,#173650 18% 82%,#6ea6c9 82% 92%,transparent 92%); clip-path: polygon(0 35%,38% 35%,43% 0,57% 0,62% 35%,100% 35%,92% 65%,62% 65%,57% 100%,43% 100%,38% 65%,8% 65%); filter: drop-shadow(0 0 24px #72bded); }
+.handoff-planet { position: absolute; width: 58vmin; aspect-ratio: 1; border-radius: 50%; left: 76%; top: 70%; background: radial-gradient(circle at 30% 25%,#c4f1ff,#3979b5 26%,#142f68 58%,#050b19 72%); box-shadow: 0 0 80px rgba(85,169,255,.38); }
+
 @media (max-width: 700px) {
   .origin-hud { inset: 12px; grid-template-columns: 1fr 1fr; }
   .scale-readout { top: 68px; width: min(62vw,360px); }
