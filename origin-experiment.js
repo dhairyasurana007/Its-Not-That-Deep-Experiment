@@ -311,10 +311,10 @@ function reset(){ stageIndex=selectedStartStage; elapsed=0; transitionTimer=0;sc
 function syncOriginMusic(){originMusic.volume=.42;originMusic.muted=!musicEnabled;originAudioButton.textContent=musicEnabled?"Music On":"Music Off";originAudioButton.setAttribute("aria-pressed",String(musicEnabled));if(musicEnabled)originMusic.play().catch(()=>{});}
 function setTouchVisible(visible){touchControls.hidden=!(touchCapable&&visible);if(pauseButton)pauseButton.hidden=!(touchCapable&&visible);}
 function begin(){
-  reset();intro.hidden=true;running=true;last=performance.now();runStartedAt=performance.now();totalConsumed=0;setTouchVisible(true);if(musicEnabled)originMusic.play().catch(()=>{});
+  reset();intro.hidden=true;document.body.classList.remove("menu-open");running=true;last=performance.now();runStartedAt=performance.now();totalConsumed=0;setTouchVisible(true);if(musicEnabled)originMusic.play().catch(()=>{});
   if(!localStorage.getItem(TUTORIAL_KEY))startTutorial();
 }
-function showLevelMenu(){running=false;keys.clear();selectedStartStage=stageIndex;renderLevelSelect();ending.hidden=true;defeat.hidden=true;tutorial.hidden=true;tutorialActive=false;intro.hidden=false;setTouchVisible(false);}
+function showLevelMenu(){running=false;keys.clear();selectedStartStage=stageIndex;renderLevelSelect();ending.hidden=true;defeat.hidden=true;tutorial.hidden=true;tutorialActive=false;intro.hidden=false;document.body.classList.add("menu-open");setTouchVisible(false);}
 function startTutorial(){tutorialActive=true;tutorialStep=0;paused=true;renderTutorial();}
 function renderTutorial(){const step=tutorialSteps[tutorialStep];document.querySelector("#tutorialTitle").textContent=step.title;document.querySelector("#tutorialText").textContent=step.text;document.querySelector("#tutorialNext").textContent=tutorialStep>=tutorialSteps.length-1?"Start":"Next";tutorial.hidden=false;}
 function advanceTutorial(){tutorialStep++;if(tutorialStep>=tutorialSteps.length){finishTutorial();return;}renderTutorial();}
