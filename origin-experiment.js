@@ -130,7 +130,8 @@ function loseMass(amount,reason){
 function collapsePlayer(reason){
   if(collapseLock>0||!running)return;
   collapseLock=1;running=false;paused=false;keys.clear();
-  document.querySelector("#defeatCopy").textContent=`${reason||"Mass collapse"}. The horizon fell below a stable mass.`;
+  const cause=reason?reason.charAt(0).toUpperCase()+reason.slice(1):"Mass collapse";
+  document.querySelector("#defeatCopy").textContent=`${cause}. The horizon fell below a stable mass.`;
   defeat.hidden=false;touchControls.hidden=true;
 }
 function stageProgress(){
@@ -291,7 +292,7 @@ function begin(){
 }
 function showLevelMenu(){running=false;keys.clear();selectedStartStage=stageIndex;renderLevelSelect();ending.hidden=true;defeat.hidden=true;tutorial.hidden=true;tutorialActive=false;intro.hidden=false;setTouchVisible(false);}
 function startTutorial(){tutorialActive=true;tutorialStep=0;paused=true;renderTutorial();}
-function renderTutorial(){const step=tutorialSteps[tutorialStep];document.querySelector("#tutorialTitle").textContent=step.title;document.querySelector("#tutorialText").textContent=step.text;tutorial.hidden=false;}
+function renderTutorial(){const step=tutorialSteps[tutorialStep];document.querySelector("#tutorialTitle").textContent=step.title;document.querySelector("#tutorialText").textContent=step.text;document.querySelector("#tutorialNext").textContent=tutorialStep>=tutorialSteps.length-1?"Start":"Next";tutorial.hidden=false;}
 function advanceTutorial(){tutorialStep++;if(tutorialStep>=tutorialSteps.length){finishTutorial();return;}renderTutorial();}
 function finishTutorial(){tutorialActive=false;tutorial.hidden=true;paused=false;localStorage.setItem(TUTORIAL_KEY,"1");}
 
