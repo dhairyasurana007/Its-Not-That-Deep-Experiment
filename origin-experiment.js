@@ -36,11 +36,11 @@ const touchCapable = ("ontouchstart" in window) || navigator.maxTouchPoints > 0;
 if (touchCapable) document.body.classList.add("is-touch");
 
 const stages = [
-  { name:"Quantum Foam", measure:"10⁻³⁵ m", location:"ALIEN LABORATORY · CONTAINMENT CORE", objective:"Consume quantum fluctuations", copy:"Vacuum noise becomes structure.", palette:["#020611","#13485a","#79ffe7"], labels:["virtual particle","energy spike","quantum knot"], count:150 },
-  { name:"Subatomic", measure:"10⁻¹⁸ m", location:"FIELD ARRAY · FEMTOMETER VIEW", objective:"Pull quarks and particle debris across the horizon", copy:"The containment microscope detects a persistent mass anomaly.", palette:["#03040d","#352468","#c69cff"], labels:["quark cloud","proton","electron"], count:132 },
-  { name:"Atomic", measure:"10⁻¹⁰ m", location:"SAMPLE CHAMBER · ATOMIC VIEW", objective:"Unmake atoms and destabilize the sample", copy:"Atoms become worlds. Their bonds become roads.", palette:["#040b0f","#075a64","#8fffea"], labels:["hydrogen","carbon atom","ion"], count:124 },
-  { name:"Molecular", measure:"10⁻⁸ m", location:"BIO-SAMPLE · MOLECULAR VIEW", objective:"Consume molecular chains before containment resets", copy:"The sample is no longer a sample. It is terrain.", palette:["#090510","#713452","#ffb1d0"], labels:["protein chain","water molecule","membrane"], count:116 },
-  { name:"Apparatus", measure:"10⁻³ m", location:"LAB BENCH · CONTAINMENT DEVICE", objective:"Eat through sensors, conduits, and field emitters", copy:"The microscope loses you. The laboratory cameras find you.", palette:["#071016","#19435b","#9ddfff"], labels:["sensor","coolant bead","circuit shard"], count:108 },
+  { name:"Quantum Foam", measure:"10⁻³⁵ m", location:"ALIEN LABORATORY · CONTAINMENT CORE", objective:"Consume quantum fluctuations", copy:"Vacuum noise becomes structure.", palette:["#020611","#13485a","#79ffe7"], labels:["virtual particle","energy spike","quantum knot"], count:156 },
+  { name:"Subatomic", measure:"10⁻¹⁸ m", location:"FIELD ARRAY · FEMTOMETER VIEW", objective:"Pull quarks and particle debris across the horizon", copy:"The containment microscope detects a persistent mass anomaly.", palette:["#03040d","#352468","#c69cff"], labels:["quark cloud","proton","electron"], count:146 },
+  { name:"Atomic", measure:"10⁻¹⁰ m", location:"SAMPLE CHAMBER · ATOMIC VIEW", objective:"Unmake atoms and destabilize the sample", copy:"Atoms become worlds. Their bonds become roads.", palette:["#040b0f","#075a64","#8fffea"], labels:["hydrogen","carbon atom","ion"], count:150 },
+  { name:"Molecular", measure:"10⁻⁸ m", location:"BIO-SAMPLE · MOLECULAR VIEW", objective:"Consume molecular chains before containment resets", copy:"The sample is no longer a sample. It is terrain.", palette:["#090510","#713452","#ffb1d0"], labels:["protein chain","water molecule","membrane"], count:144 },
+  { name:"Apparatus", measure:"10⁻³ m", location:"LAB BENCH · CONTAINMENT DEVICE", objective:"Eat through sensors, conduits, and field emitters", copy:"The microscope loses you. The laboratory cameras find you.", palette:["#071016","#19435b","#9ddfff"], labels:["sensor","coolant bead","circuit shard"], count:138 },
   { name:"Laboratory", measure:"10¹ m", location:"ORBITAL RESEARCH LAB · DECK 19", objective:"Escape the chamber and consume the evacuation deck", copy:"Containment has failed. Personnel are advised to run faster.", palette:["#080b12","#3b2630","#ffb45e"], labels:["lab console","alien scientist","security drone"], count:112 },
   { name:"Space Station", measure:"10³ m", location:"XENITH RESEARCH STATION", objective:"Collapse station modules and reach open space", copy:"Structural integrity is now more of a suggestion.", palette:["#02050b","#122742","#6dbbff"], labels:["habitat module","escape craft","reactor pod"], count:118 },
   { name:"Planetary", measure:"10⁷ m", location:"XENITH SYSTEM · INNER ORBIT", objective:"Consume moons, fleets, and the homeworld", copy:"The station was never your prison. The planet was.", palette:["#01040b","#142862","#85b4ff"], labels:["warship","moon","orbital city"], count:96 },
@@ -249,8 +249,11 @@ function makeObjects(){
   const s=stages[stageIndex]; objects=[]; enemies=[]; projectiles=[]; effects=[]; motes=[];mapRooms=[];structures=[];civilians=[];damageMarks=[];
   world.width=stageIndex===5?5200:stageIndex===6?6200:stageIndex>=7?(stageIndex===9?4200:stageIndex===8?3600:3200):2600;world.height=stageIndex===5?3400:stageIndex===6?4000:stageIndex>=7?(stageIndex===9?2800:stageIndex===8?2400:2200):1800;
   for(let i=0;i<s.count;i++){
-    const edibleMass=stageStartMass(stageIndex)*(0.04+seeded(i,2)*0.07);
-    objects.push({x:90+seeded(i,3)*(world.width-180),y:90+seeded(i,4)*(world.height-180),vx:(seeded(i,5)-.5)*18,vy:(seeded(i,6)-.5)*18,mass:edibleMass,radius:5+seeded(i,7)*16,label:s.labels[i%s.labels.length],hue:seeded(i,8),phase:seeded(i,9)*Math.PI*2});
+    const edibleMass=stageStartMass(stageIndex)*(0.045+seeded(i,2)*0.07);
+    const nearStart=stageIndex<=4&&i<22;
+    const x=nearStart?world.width/2+(seeded(i,3)-.5)*520:90+seeded(i,3)*(world.width-180);
+    const y=nearStart?world.height/2+(seeded(i,4)-.5)*380:90+seeded(i,4)*(world.height-180);
+    objects.push({x,y,vx:(seeded(i,5)-.5)*18,vy:(seeded(i,6)-.5)*18,mass:edibleMass,radius:5+seeded(i,7)*16,label:s.labels[i%s.labels.length],hue:seeded(i,8),phase:seeded(i,9)*Math.PI*2});
   }
   const foe=opposition[stageIndex];
   for(let i=0;i<foe.count;i++){
@@ -419,7 +422,8 @@ function update(dt){
   });
   projectiles=projectiles.filter(shot=>{shot.life-=dt;shot.x+=shot.vx*dt;shot.y+=shot.vy*dt;if(shot.life<=0)return false;if(Math.hypot(shot.x-player.x,shot.y-player.y)<player.radius+shot.radius&&player.hit<=0){loseMass(stageStartMass(stageIndex)*.032,"weapons fire");player.hit=.7;player.vx+=shot.vx*.42;player.vy+=shot.vy*.42;cameraKick=.65;return false;}return shot.x>0&&shot.x<world.width&&shot.y>0&&shot.y<world.height;});
   effects=effects.map(effect=>({...effect,life:effect.life-dt})).filter(effect=>effect.life>0);
-  if(objects.length<48&&stageIndex!==5&&stageIndex!==6){ const base=objects.length+Math.floor(elapsed*10);for(let i=0;i<16;i++){objects.push({x:seeded(base+i,14)*world.width,y:seeded(base+i,15)*world.height,vx:(seeded(base+i,16)-.5)*22,vy:(seeded(base+i,17)-.5)*22,mass:stageStartMass(stageIndex)*(.03+seeded(base+i,18)*.045),radius:5+seeded(base+i,19)*14,label:stages[stageIndex].labels[i%3],hue:seeded(base+i,20),phase:seeded(base+i,21)*6.28});}}
+  if(stageIndex<=4&&objects.length<60){ const base=objects.length+Math.floor(elapsed*10);for(let i=0;i<14;i++){const near=i<5;objects.push({x:near?player.x+(seeded(base+i,14)-.5)*760:seeded(base+i,14)*world.width,y:near?player.y+(seeded(base+i,15)-.5)*560:seeded(base+i,15)*world.height,vx:(seeded(base+i,16)-.5)*22,vy:(seeded(base+i,17)-.5)*22,mass:stageStartMass(stageIndex)*(.032+seeded(base+i,18)*.045),radius:5+seeded(base+i,19)*14,label:stages[stageIndex].labels[i%3],hue:seeded(base+i,20),phase:seeded(base+i,21)*6.28});}}
+  else if(objects.length<48&&stageIndex!==5&&stageIndex!==6){ const base=objects.length+Math.floor(elapsed*10);for(let i=0;i<16;i++){objects.push({x:seeded(base+i,14)*world.width,y:seeded(base+i,15)*world.height,vx:(seeded(base+i,16)-.5)*22,vy:(seeded(base+i,17)-.5)*22,mass:stageStartMass(stageIndex)*(.03+seeded(base+i,18)*.045),radius:5+seeded(base+i,19)*14,label:stages[stageIndex].labels[i%3],hue:seeded(base+i,20),phase:seeded(base+i,21)*6.28});}}
   if(stageReadyForBreach()&&!stageTransition)beginBreach(); cameraKick=Math.max(0,cameraKick-dt*1.8);updateUi();
 }
 function triggerGravityPulse(){
@@ -476,9 +480,9 @@ function drawMomentum(){
 }
 function drawEdgeSignals(c){
   if(stageIndex>=5||objects.length===0)return;
-  const candidates=objects.map(o=>({o,d:Math.hypot(o.x-player.x,o.y-player.y)})).sort((a,b)=>a.d-b.d).slice(0,7);
-  ctx.save();ctx.font="700 8px ui-monospace,monospace";ctx.textAlign="center";
-  for(const {o,d} of candidates){const p=screen(o,c);if(p.x>36&&p.x<width-36&&p.y>80&&p.y<height-36)continue;const angle=Math.atan2(p.y-height/2,p.x-width/2),margin=42,x=Math.max(margin,Math.min(width-margin,width/2+Math.cos(angle)*width*.46)),y=Math.max(90,Math.min(height-margin,height/2+Math.sin(angle)*height*.43));ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.globalAlpha=.35+Math.min(.55,500/d);ctx.fillStyle=stages[stageIndex].palette[2];ctx.beginPath();ctx.moveTo(9,0);ctx.lineTo(-6,-5);ctx.lineTo(-6,5);ctx.closePath();ctx.fill();ctx.restore();}
+  const candidates=objects.map(o=>({o,d:Math.hypot(o.x-player.x,o.y-player.y)})).sort((a,b)=>a.d-b.d).slice(0,5);
+  ctx.save();ctx.font="800 10px ui-monospace,monospace";ctx.textAlign="center";
+  for(const {o,d} of candidates){const p=screen(o,c);if(p.x>48&&p.x<width-48&&p.y>96&&p.y<height-48)continue;const angle=Math.atan2(p.y-height/2,p.x-width/2),margin=54,x=Math.max(margin,Math.min(width-margin,width/2+Math.cos(angle)*width*.44)),y=Math.max(110,Math.min(height-margin,height/2+Math.sin(angle)*height*.4));ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.globalAlpha=.7+Math.min(.3,420/d);ctx.fillStyle=stages[stageIndex].palette[2];ctx.beginPath();ctx.moveTo(16,0);ctx.lineTo(-10,-9);ctx.lineTo(-10,9);ctx.closePath();ctx.fill();ctx.rotate(-angle);ctx.fillStyle="#f4fffc";ctx.fillText("FOOD",0,22);ctx.restore();}
   ctx.restore();
 }
 function drawStationGlyph(label,x,y,w,h,destroyed){
