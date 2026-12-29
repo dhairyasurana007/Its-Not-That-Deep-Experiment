@@ -274,7 +274,9 @@ function updateUi(){
   const s=stages[stageIndex], start=stageStartMass(stageIndex), end=stageEndMass(stageIndex);
   ui.chapter.textContent=`CONTAINMENT SCALE ${String(stageIndex+1).padStart(2,"0")}`; ui.scaleName.textContent=s.name;
   ui.scaleMeasure.textContent=`Event horizon: ${s.measure}`; ui.mass.textContent=player.mass<1000?player.mass.toFixed(2):player.mass.toExponential(2);
-  ui.growth.style.width=`${Math.min(100,(player.mass-start)/(end-start)*100)}%`; ui.location.textContent=s.location; ui.objective.textContent=s.objective;
+  const need=stageIndex===5?.36:stageIndex===6?.38:1;
+  const advance=(stageIndex===5||stageIndex===6)?Math.min(1,mapDestructionProgress()/need):Math.min(1,(player.mass-start)/(end-start));
+  ui.growth.style.width=`${Math.max(0,advance*100)}%`; ui.location.textContent=s.location; ui.objective.textContent=s.objective;
   const threat=`${enemies.length} ${pluralize(enemies.length,opposition[stageIndex].label)} active`;
   if(stageIndex===5||stageIndex===6){const progress=mapDestructionProgress(),destroyed=Math.floor(progress*100),needPct=stageIndex===5?36:38;if(stageIndex===5)ui.objective.textContent=progress<.12?"Escape the antimatter interceptor ring":progress<.34?"Breach security and enter the research wings":progress<.58?"Consume the laboratory power and specimen systems":"Reach the evacuation deck and collapse the laboratory";else ui.objective.textContent=progress<.18?"Break out of central command":progress<.42?"Choose a route through habitation, cargo, or the hangars":progress<.62?"Consume the reactor network and disable evacuation":"Collapse the remaining station and reach open space";ui.hint.textContent=`MAP DESTRUCTION ${destroyed}% · NEED ${needPct}% · ${civilians.length} civilians fleeing · ${enemies.length} defenders active${feedCombo>1?` · ${feedCombo}× feed chain`:""}${player.mass<start*.7?" · MASS CRITICAL":""}`;}
   else {const progress=Math.floor(stageProgress()*100);ui.hint.textContent=`${progress}% TO SCALE BREACH · ${threat}${feedCombo>1?` · ${feedCombo}× feed chain`:""}${player.mass<start*.7?" · MASS CRITICAL":""}`;}
