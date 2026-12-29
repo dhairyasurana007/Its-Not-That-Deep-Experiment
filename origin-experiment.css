@@ -35,9 +35,9 @@ button, a { font: inherit; }
 .growth-track { height: 3px; margin-top: 8px; background: rgba(255,255,255,.15); overflow: hidden; }
 .growth-track i { display: block; height: 100%; width: 0; background: linear-gradient(90deg,#62ead6,#fff4a8); box-shadow: 0 0 12px #62ead6; transition: width .2s; }
 
-.objective-card { position: fixed; z-index: 3; left: 28px; bottom: 28px; max-width: 480px; padding: 15px 18px; border-left: 2px solid #62ead6; background: linear-gradient(90deg,rgba(3,12,19,.86),rgba(3,12,19,.28)); backdrop-filter: blur(9px); display: grid; gap: 5px; pointer-events: none; }
+.objective-card { position: fixed; z-index: 3; left: 28px; bottom: 28px; max-width: min(620px, calc(100vw - 56px)); padding: 15px 18px; border-left: 2px solid #62ead6; background: linear-gradient(90deg,rgba(3,12,19,.86),rgba(3,12,19,.28)); backdrop-filter: blur(9px); display: grid; gap: 5px; pointer-events: none; }
 .objective-card strong { font-size: 16px; text-wrap: pretty; }
-.objective-card p { margin: 0; color: #9eb0ba; font-size: 12px; }
+.objective-card p { margin: 0; color: #9eb0ba; font-size: 12px; text-wrap: pretty; }
 .scale-ladder { position: fixed; z-index: 3; right: 28px; top: 50%; transform: translateY(-50%); display: grid; gap: 7px; }
 .scale-step { display: flex; align-items: center; justify-content: flex-end; gap: 8px; color: rgba(255,255,255,.26); font-size: 9px; letter-spacing: .11em; text-transform: uppercase; transition: .4s; }
 .scale-step::after { content: ""; width: 5px; height: 5px; border: 1px solid currentColor; border-radius: 50%; }
