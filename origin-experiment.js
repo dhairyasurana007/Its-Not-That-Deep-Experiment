@@ -140,7 +140,7 @@ function stageProgress(){
 }
 function enemyEdible(enemy){
   if(stageIndex===5||stageIndex===6)return player.radius*1.4>enemy.radius*1.8;
-  if(stageIndex<=4)return player.mass>enemy.mass*.92||stageProgress()>.32;
+  if(stageIndex<=4)return player.mass>enemy.mass*1.08;
   return player.mass>enemy.mass*1.18;
 }
 function feed(mass,color,x,y,r){
@@ -270,8 +270,8 @@ function makeObjects(){
   const s=stages[stageIndex]; objects=[]; enemies=[]; projectiles=[]; effects=[]; motes=[];mapRooms=[];structures=[];civilians=[];damageMarks=[];
   world.width=stageIndex===5?5200:stageIndex===6?6200:stageIndex>=7?(stageIndex===9?4200:stageIndex===8?3600:3200):2600;world.height=stageIndex===5?3400:stageIndex===6?4000:stageIndex>=7?(stageIndex===9?2800:stageIndex===8?2400:2200):1800;
   for(let i=0;i<s.count;i++){
-    const edibleMass=stageStartMass(stageIndex)*(0.045+seeded(i,2)*0.07);
-    const nearStart=stageIndex<=4&&i<22;
+    const edibleMass=stageStartMass(stageIndex)*(stageIndex<=4?(0.028+seeded(i,2)*0.036):(0.045+seeded(i,2)*0.07));
+    const nearStart=stageIndex<=4&&i<10;
     const x=nearStart?world.width/2+(seeded(i,3)-.5)*520:90+seeded(i,3)*(world.width-180);
     const y=nearStart?world.height/2+(seeded(i,4)-.5)*380:90+seeded(i,4)*(world.height-180);
     objects.push({x,y,vx:(seeded(i,5)-.5)*18,vy:(seeded(i,6)-.5)*18,mass:edibleMass,radius:5+seeded(i,7)*16,label:s.labels[i%s.labels.length],hue:seeded(i,8),phase:seeded(i,9)*Math.PI*2});
@@ -415,8 +415,8 @@ function update(dt){
   player.hit=Math.max(0,player.hit-dt);peakMass=Math.max(peakMass,player.mass);
   for(const o of objects){
     const ox=player.x-o.x,oy=player.y-o.y,od=Math.max(1,Math.hypot(ox,oy));
-    const dashVacuum=player.dash>0?1.4:1,captureRange=(190+player.radius*1.55)*dashVacuum;
-    if(od<captureRange){const pull=(1-od/captureRange)*(170+player.radius*2.1)*dashVacuum;o.vx+=ox/od*pull*dt;o.vy+=oy/od*pull*dt;}
+    const early=stageIndex<=4,dashVacuum=player.dash>0?(early?1.15:1.4):1,captureRange=(early?92+player.radius*1.05:190+player.radius*1.55)*dashVacuum;
+    if(od<captureRange){const pull=(1-od/captureRange)*(early?78+player.radius*1.25:170+player.radius*2.1)*dashVacuum;o.vx+=ox/od*pull*dt;o.vy+=oy/od*pull*dt;}
     o.x+=o.vx*dt;o.y+=o.vy*dt;o.phase+=dt;if(o.x<20||o.x>world.width-20)o.vx*=-1;if(o.y<20||o.y>world.height-20)o.vy*=-1;
   }
   objects=objects.filter(o=>{if(Math.hypot(o.x-player.x,o.y-player.y)<player.radius+o.radius&&(!(stageIndex===5||stageIndex===6)||player.radius*1.45>o.radius*1.7)){feed(o.mass,stages[stageIndex].palette[2],o.x,o.y,o.radius);return false;}return true;});
@@ -429,28 +429,28 @@ function update(dt){
     const ex=player.x-enemy.x,ey=player.y-enemy.y,dist=Math.max(1,Math.hypot(ex,ey));
     const playerDominates=enemyEdible(enemy);
     const hunting=attackers.has(index)&&player.hit<=0&&!playerDominates;
-    let drive=playerDominates?(stageIndex<=4?1:-1):hunting?1:-.15;
-    if(enemy.behavior==="orbit") drive=playerDominates?(stageIndex<=4?1:-1):hunting?.52:-.1;
+    let drive=playerDominates?(stageIndex<=4?0:-1):hunting?1:-.15;
+    if(enemy.behavior==="orbit") drive=playerDominates?(stageIndex<=4?0:-1):hunting?.52:-.1;
     if(enemy.behavior==="turret"&&!playerDominates) drive=dist>520?.35:dist<330?-.5:0;
     const orbit=playerDominates?0:enemy.behavior==="orbit"?.75:enemy.behavior==="swarm"?.38:0;
     enemy.vx+=(ex/dist*drive-ey/dist*orbit)*enemy.speed*dt;
     enemy.vy+=(ey/dist*drive+ex/dist*orbit)*enemy.speed*dt;
-    if(playerDominates&&stageIndex<=4){const pullRange=stageProgress()>.55?1800:380+player.radius*2.8;if(dist<pullRange){const pull=(1-Math.min(1,dist/pullRange))*(240+player.radius*3.4);enemy.vx+=ex/dist*pull*dt;enemy.vy+=ey/dist*pull*dt;}}
+    if(playerDominates&&stageIndex<=4&&dist<player.radius+enemy.radius+36){const pull=(1-Math.min(1,dist/(player.radius+enemy.radius+36)))*(40+player.radius*.6);enemy.vx+=ex/dist*pull*dt;enemy.vy+=ey/dist*pull*dt;}
     const enemyCap=enemy.speed*(enemy.behavior==="rival"?1.2:playerDominates?(stageIndex<=4?1.15:.62):1),enemySpeed=Math.hypot(enemy.vx,enemy.vy)||1;
     if(enemySpeed>enemyCap){enemy.vx=enemy.vx/enemySpeed*enemyCap;enemy.vy=enemy.vy/enemySpeed*enemyCap;}
     const enemyDrag=Math.pow(.975,dt*60);enemy.vx*=enemyDrag;enemy.vy*=enemyDrag;enemy.x+=enemy.vx*dt;enemy.y+=enemy.vy*dt;
     if(enemy.x<30||enemy.x>world.width-30)enemy.vx*=-1;if(enemy.y<30||enemy.y>world.height-30)enemy.vy*=-1;
     enemy.x=Math.max(30,Math.min(world.width-30,enemy.x));enemy.y=Math.max(30,Math.min(world.height-30,enemy.y));
     if(enemy.fire){enemy.fireTimer-=dt;if(hunting&&enemy.fireTimer<=0&&dist<820){enemy.fireTimer=enemy.fire;const lead=dist/390;const tx=player.x+player.vx*lead*.35-enemy.x,ty=player.y+player.vy*lead*.35-enemy.y,tl=Math.hypot(tx,ty)||1;projectiles.push({x:enemy.x,y:enemy.y,vx:tx/tl*390,vy:ty/tl*390,radius:4,color:enemy.color,life:3});}}
-    if(dist<player.radius+enemy.radius+(playerDominates&&stageIndex<=4?56:0)){
-      if(playerDominates){feed(enemy.mass*.48,enemy.color,enemy.x,enemy.y,enemy.radius*2);cameraKick=1;return false;}
+    if(dist<player.radius+enemy.radius+(playerDominates&&stageIndex<=4?18:0)){
+      if(playerDominates){feed(enemy.mass*(stageIndex<=4?.32:.48),enemy.color,enemy.x,enemy.y,enemy.radius*2);cameraKick=1;return false;}
       if(enemy.contact<=0&&player.hit<=0){loseMass(stageStartMass(stageIndex)*.035,`${enemy.label} hit`);player.vx-=ex/dist*520;player.vy-=ey/dist*520;enemy.vx+=ex/dist*260;enemy.vy+=ey/dist*260;player.hit=1.15;enemy.contact=1;cameraKick=.8;}
     }
     return true;
   });
   projectiles=projectiles.filter(shot=>{shot.life-=dt;shot.x+=shot.vx*dt;shot.y+=shot.vy*dt;if(shot.life<=0)return false;if(Math.hypot(shot.x-player.x,shot.y-player.y)<player.radius+shot.radius&&player.hit<=0){loseMass(stageStartMass(stageIndex)*.032,"weapons fire");player.hit=.7;player.vx+=shot.vx*.42;player.vy+=shot.vy*.42;cameraKick=.65;return false;}return shot.x>0&&shot.x<world.width&&shot.y>0&&shot.y<world.height;});
   effects=effects.map(effect=>({...effect,life:effect.life-dt})).filter(effect=>effect.life>0);
-  if(stageIndex<=4&&objects.length<60){ const base=objects.length+Math.floor(elapsed*10);for(let i=0;i<14;i++){const near=i<5;objects.push({x:near?player.x+(seeded(base+i,14)-.5)*760:seeded(base+i,14)*world.width,y:near?player.y+(seeded(base+i,15)-.5)*560:seeded(base+i,15)*world.height,vx:(seeded(base+i,16)-.5)*22,vy:(seeded(base+i,17)-.5)*22,mass:stageStartMass(stageIndex)*(.032+seeded(base+i,18)*.045),radius:5+seeded(base+i,19)*14,label:stages[stageIndex].labels[i%3],hue:seeded(base+i,20),phase:seeded(base+i,21)*6.28});}}
+  if(stageIndex<=4&&objects.length<96&&(objects.length<78||objects.filter(o=>Math.hypot(o.x-player.x,o.y-player.y)<520).length<6)){ const base=objects.length+Math.floor(elapsed*10);const local=objects.filter(o=>Math.hypot(o.x-player.x,o.y-player.y)<520).length;for(let i=0;i<12;i++){const near=local<8&&i<5;objects.push({x:Math.max(70,Math.min(world.width-70,near?player.x+(seeded(base+i,14)-.5)*640:70+seeded(base+i,14)*(world.width-140))),y:Math.max(70,Math.min(world.height-70,near?player.y+(seeded(base+i,15)-.5)*480:70+seeded(base+i,15)*(world.height-140))),vx:(seeded(base+i,16)-.5)*22,vy:(seeded(base+i,17)-.5)*22,mass:stageStartMass(stageIndex)*(.024+seeded(base+i,18)*.03),radius:5+seeded(base+i,19)*14,label:stages[stageIndex].labels[i%3],hue:seeded(base+i,20),phase:seeded(base+i,21)*6.28});}}
   else if(objects.length<48&&stageIndex!==5&&stageIndex!==6){ const base=objects.length+Math.floor(elapsed*10);for(let i=0;i<16;i++){objects.push({x:seeded(base+i,14)*world.width,y:seeded(base+i,15)*world.height,vx:(seeded(base+i,16)-.5)*22,vy:(seeded(base+i,17)-.5)*22,mass:stageStartMass(stageIndex)*(.03+seeded(base+i,18)*.045),radius:5+seeded(base+i,19)*14,label:stages[stageIndex].labels[i%3],hue:seeded(base+i,20),phase:seeded(base+i,21)*6.28});}}
   if(stageReadyForBreach()&&!stageTransition)beginBreach(); cameraKick=Math.max(0,cameraKick-dt*1.8);updateUi();
 }
