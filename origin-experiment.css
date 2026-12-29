@@ -27,12 +27,12 @@ button, a { font: inherit; }
 .scale-readout small, .mass-readout small, .objective-card small { color: #79e9da; letter-spacing: .17em; font-size: 10px; }
 .scale-readout strong { font-size: clamp(18px, 2vw, 28px); font-weight: 650; }
 .scale-readout span { color: #a8b6c0; font: 11px ui-monospace, SFMono-Regular, Consolas, monospace; }
-.mass-readout { justify-self: end; width: min(220px, 28vw); text-align: right; display: grid; gap: 3px; text-shadow: 0 2px 18px #000; }
+.mass-readout { justify-self: end; width: min(220px, 28vw); text-align: right; display: grid; gap: 6px; text-shadow: 0 2px 18px #000; padding: 6px 0 4px; }
 .mass-readout strong { font: 600 clamp(18px, 2vw, 24px) ui-monospace, SFMono-Regular, Consolas, monospace; }
 .mass-delta { color: #ff8d9d; font: 700 11px ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: .08em; }
 .mass-delta.is-gain { color: #8df7e7; }
 .mass-readout.is-hit strong { color: #ff8d9d; }
-.growth-track { height: 3px; margin-top: 3px; background: rgba(255,255,255,.15); overflow: hidden; }
+.growth-track { height: 3px; margin-top: 8px; background: rgba(255,255,255,.15); overflow: hidden; }
 .growth-track i { display: block; height: 100%; width: 0; background: linear-gradient(90deg,#62ead6,#fff4a8); box-shadow: 0 0 12px #62ead6; transition: width .2s; }
 
 .objective-card { position: fixed; z-index: 3; left: 28px; bottom: 28px; max-width: 410px; padding: 15px 18px; border-left: 2px solid #62ead6; background: linear-gradient(90deg,rgba(3,12,19,.86),rgba(3,12,19,.28)); backdrop-filter: blur(9px); display: grid; gap: 5px; pointer-events: none; }
