@@ -278,7 +278,7 @@ function updateUi(){
   const advance=(stageIndex===5||stageIndex===6)?Math.min(1,mapDestructionProgress()/need):Math.min(1,(player.mass-start)/(end-start));
   ui.growth.style.width=`${Math.max(0,advance*100)}%`; ui.location.textContent=s.location; ui.objective.textContent=s.objective;
   const threat=`${enemies.length} ${pluralize(enemies.length,opposition[stageIndex].label)} active`;
-  if(stageIndex===5||stageIndex===6){const progress=mapDestructionProgress(),destroyed=Math.floor(progress*100),needPct=stageIndex===5?36:38;if(stageIndex===5)ui.objective.textContent=progress<.12?"Escape the antimatter interceptor ring":progress<.34?"Breach security and enter the research wings":progress<.58?"Consume the laboratory power and specimen systems":"Reach the evacuation deck and collapse the laboratory";else ui.objective.textContent=progress<.18?"Break out of central command":progress<.42?"Choose a route through habitation, cargo, or the hangars":progress<.62?"Consume the reactor network and disable evacuation":"Collapse the remaining station and reach open space";ui.hint.textContent=`MAP DESTRUCTION ${destroyed}% · NEED ${needPct}% · ${civilians.length} civilians fleeing · ${enemies.length} defenders active${feedCombo>1?` · ${feedCombo}× feed chain`:""}${player.mass<start*.7?" · MASS CRITICAL":""}`;}
+  if(stageIndex===5||stageIndex===6){const progress=mapDestructionProgress(),destroyed=Math.floor(progress*100),needPct=stageIndex===5?36:38;if(stageIndex===5)ui.objective.textContent=progress<.12?"Escape the antimatter interceptor ring":progress<.34?"Breach security and enter the research wings":progress<.58?"Consume the laboratory power and specimen systems":"Reach the evacuation deck and collapse the laboratory";else ui.objective.textContent=progress<.18?"Break out of central command":progress<.42?"Choose a route through habitation, cargo, or the hangars":progress<.62?"Consume the reactor network and disable evacuation":"Collapse the remaining station and reach open space";ui.hint.textContent=`MAP DESTRUCTION ${destroyed}% · NEED ${needPct}% · ${civilians.length} civilians left · ${enemies.length} defenders active${feedCombo>1?` · ${feedCombo}× feed chain`:""}${player.mass<start*.7?" · MASS CRITICAL":""}`;}
   else {const progress=Math.floor(stageProgress()*100);ui.hint.textContent=`${progress}% TO SCALE BREACH · ${threat}${feedCombo>1?` · ${feedCombo}× feed chain`:""}${player.mass<start*.7?" · MASS CRITICAL":""}`;}
   if(massDeltaTimer<=0){massDelta.hidden=true;massReadout.classList.remove("is-hit");}
 }
@@ -315,12 +315,12 @@ function updateStageMap(dt){
     alien.phase+=dt*8;
     const dx=alien.x-player.x,dy=alien.y-player.y,dist=Math.max(1,Math.hypot(dx,dy));
     const panic=dist<850;
-    if(panic){alien.vx+=dx/dist*(player.radius>70?280:620)*dt;alien.vy+=dy/dist*(player.radius>70?280:620)*dt;alien.bubbleTimer-=dt;if(alien.bubbleTimer<=0){alien.bubbleLife=2.1;alien.bubbleTimer=5.5+seeded(index+Math.floor(elapsed),91)*5;}}
+    if(panic){alien.vx+=dx/dist*(player.radius>70?160:280)*dt;alien.vy+=dy/dist*(player.radius>70?160:280)*dt;alien.bubbleTimer-=dt;if(alien.bubbleTimer<=0){alien.bubbleLife=2.1;alien.bubbleTimer=5.5+seeded(index+Math.floor(elapsed),91)*5;}}
     else {alien.vx+=Math.cos(alien.phase+index)*32*dt;alien.vy+=Math.sin(alien.phase*.7+index)*32*dt;}
     alien.bubbleLife=Math.max(0,alien.bubbleLife-dt);
-    const cap=panic?290:85,speed=Math.hypot(alien.vx,alien.vy)||1;if(speed>cap){alien.vx=alien.vx/speed*cap;alien.vy=alien.vy/speed*cap;}
+    const cap=panic?210:70,speed=Math.hypot(alien.vx,alien.vy)||1;if(speed>cap){alien.vx=alien.vx/speed*cap;alien.vy=alien.vy/speed*cap;}
     const drag=Math.pow(.91,dt*60);alien.vx*=drag;alien.vy*=drag;alien.x=Math.max(35,Math.min(world.width-35,alien.x+alien.vx*dt));alien.y=Math.max(35,Math.min(world.height-35,alien.y+alien.vy*dt));
-    if(dist<player.radius+alien.radius&&player.radius*1.35>alien.radius*1.7){feed(alien.mass,alien.color,alien.x,alien.y,alien.radius*2);return false;}return true;
+    if(dist<player.radius+alien.radius+10&&player.radius*1.55>alien.radius*1.4){feed(alien.mass,alien.color,alien.x,alien.y,alien.radius*2);return false;}return true;
   });
   structures=structures.filter(part=>{
     const nearestX=Math.max(part.x-part.w/2,Math.min(player.x,part.x+part.w/2));
