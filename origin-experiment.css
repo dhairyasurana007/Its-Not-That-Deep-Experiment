@@ -23,7 +23,7 @@ button, a { font: inherit; }
 .back-link:hover { color: white; }
 .origin-nav button:not(.back-link) { color: #8df7e7; border: 1px solid rgba(141,247,231,.35); background: rgba(4,15,22,.7); padding: 8px 12px; text-transform: uppercase; letter-spacing: .12em; font-size: 10px; cursor: pointer; }
 .origin-nav button:not(.back-link):hover { background: rgba(80,180,175,.22); border-color: #8df7e7; }
-.scale-readout { justify-self: center; text-align: center; display: grid; gap: 2px; text-shadow: 0 2px 18px #000; min-width: 0; max-width: 42vw; }
+.scale-readout { justify-self: center; text-align: center; display: grid; gap: 2px; text-shadow: 0 2px 18px #000; min-width: 0; max-width: 42vw; padding: 6px 14px 8px; background: rgba(2,8,14,.72); border: 1px solid rgba(130,247,229,.16); }
 .scale-readout small, .mass-readout small, .objective-card small { color: #79e9da; letter-spacing: .17em; font-size: 10px; }
 .scale-readout strong { font-size: clamp(18px, 2vw, 28px); font-weight: 650; }
 .scale-readout span { color: #a8b6c0; font: 11px ui-monospace, SFMono-Regular, Consolas, monospace; }
