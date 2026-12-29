@@ -138,6 +138,11 @@ function stageProgress(){
   if(stageIndex===5||stageIndex===6)return Math.max(0,Math.min(1,mapDestructionProgress()));
   return Math.max(0,Math.min(1,(player.mass-stageStartMass(stageIndex))/(stageEndMass(stageIndex)-stageStartMass(stageIndex))));
 }
+function enemyEdible(enemy){
+  if(stageIndex===5||stageIndex===6)return player.radius*1.4>enemy.radius*1.8;
+  if(stageIndex<=4)return player.mass>enemy.mass*.92||stageProgress()>.32;
+  return player.mass>enemy.mass*1.18;
+}
 function feed(mass,color,x,y,r){
   feedCombo=comboTimer>0?feedCombo+1:1;bestCombo=Math.max(bestCombo,feedCombo);comboTimer=1.15;totalConsumed++;
   const multiplier=Math.min(1.65,1+(feedCombo-1)*.022);const gained=mass*multiplier;player.mass+=gained;cameraKick=Math.min(1,cameraKick+.07+Math.min(.18,feedCombo*.004));
@@ -258,7 +263,7 @@ function makeObjects(){
   const foe=opposition[stageIndex];
   for(let i=0;i<foe.count;i++){
     const angle=(i/foe.count)*Math.PI*2+seeded(i,25)*.7;
-    const distance=330+seeded(i,26)*820;
+    const distance=560+seeded(i,26)*780;
     enemies.push({
       x:Math.max(70,Math.min(world.width-70,world.width/2+Math.cos(angle)*distance)),
       y:Math.max(70,Math.min(world.height-70,world.height/2+Math.sin(angle)*distance*.7)),
@@ -286,7 +291,7 @@ function updateUi(){
   else {const progress=Math.floor(stageProgress()*100);ui.hint.textContent=`${progress}% TO SCALE BREACH · ${threat}${feedCombo>1?` · ${feedCombo}× feed chain`:""}${player.mass<start*.7?" · MASS CRITICAL":""}`;}
   if(massDeltaTimer<=0){massDelta.hidden=true;massReadout.classList.remove("is-hit");}
 }
-function reset(){ stageIndex=selectedStartStage; elapsed=0; transitionTimer=0;scaleVeilTimer=0;hazardNoticeTimer=0;stageTransition=false;paused=false;feedCombo=0;comboTimer=0;bestCombo=0;collapseLock=0;player.x=world.width/2;player.y=world.height/2;player.vx=0;player.vy=0;player.mass=stageStartMass(stageIndex);peakMass=player.mass;player.radius=12;player.hit=1.8;player.pulse=0;player.dash=0;massDeltaTimer=0;massDelta.hidden=true;massDelta.textContent="";massReadout.classList.remove("is-hit");buildLadder();makeObjects();cameraState.x=player.x;cameraState.y=player.y;updateUi();ending.hidden=true;defeat.hidden=true;stageStartedAt=performance.now(); }
+function reset(){ stageIndex=selectedStartStage; elapsed=0; transitionTimer=0;scaleVeilTimer=0;hazardNoticeTimer=0;stageTransition=false;paused=false;feedCombo=0;comboTimer=0;bestCombo=0;collapseLock=0;player.x=world.width/2;player.y=world.height/2;player.vx=0;player.vy=0;player.mass=stageStartMass(stageIndex);peakMass=player.mass;player.radius=12;player.hit=3.2;player.pulse=0;player.dash=0;massDeltaTimer=0;massDelta.hidden=true;massDelta.textContent="";massReadout.classList.remove("is-hit");buildLadder();makeObjects();cameraState.x=player.x;cameraState.y=player.y;updateUi();ending.hidden=true;defeat.hidden=true;stageStartedAt=performance.now(); }
 function syncOriginMusic(){originMusic.volume=.42;originMusic.muted=!musicEnabled;originAudioButton.textContent=musicEnabled?"Music On":"Music Off";originAudioButton.setAttribute("aria-pressed",String(musicEnabled));if(musicEnabled)originMusic.play().catch(()=>{});}
 function setTouchVisible(visible){touchControls.hidden=!(touchCapable&&visible);if(pauseButton)pauseButton.hidden=!(touchCapable&&visible);}
 function begin(){
@@ -308,7 +313,7 @@ function beginBreach(){
 }
 function completeBreach(){
   const previousMass=player.mass;
-  stageIndex++; player.mass=stageStartMass(stageIndex); peakMass=player.mass; player.vx*=.25;player.vy*=.25; cameraKick=0; feedCombo=0; comboTimer=0; collapseLock=0; player.hit=1.6;
+  stageIndex++; player.mass=stageStartMass(stageIndex); peakMass=player.mass; player.vx*=.25;player.vy*=.25; cameraKick=0; feedCombo=0; comboTimer=0; collapseLock=0; player.hit=3.2;
   makeObjects();player.x=world.width/2;player.y=world.height/2;buildLadder();updateUi();scaleVeilTimer=.72;stageTransition=false;stageStartedAt=performance.now();
   ui.transitionTitle.textContent=stages[stageIndex].name;ui.transitionCopy.textContent=`${stages[stageIndex].copy} Mass recalibrated from ${formatMass(previousMass)} to ${formatMass(player.mass)} for this scale.`;
   transitionCard.style.animation="none";void transitionCard.offsetWidth;transitionCard.style.animation="breach .72s both";
@@ -398,25 +403,29 @@ function update(dt){
   objects=objects.filter(o=>{if(Math.hypot(o.x-player.x,o.y-player.y)<player.radius+o.radius&&(!(stageIndex===5||stageIndex===6)||player.radius*1.45>o.radius*1.7)){feed(o.mass,stages[stageIndex].palette[2],o.x,o.y,o.radius);return false;}return true;});
   updateAntimatterLasers(dt);
   updateStageMap(dt);
+  const attackerLimit=stageIndex<=4?3:enemies.length;
+  const attackers=new Set(enemies.map((enemy,index)=>({index,d:Math.hypot(enemy.x-player.x,enemy.y-player.y)})).sort((a,b)=>a.d-b.d).slice(0,attackerLimit).map(item=>item.index));
   enemies=enemies.filter((enemy,index)=>{
     enemy.contact=Math.max(0,enemy.contact-dt);enemy.phase+=dt*2;
     const ex=player.x-enemy.x,ey=player.y-enemy.y,dist=Math.max(1,Math.hypot(ex,ey));
-    const playerDominates=((stageIndex===5||stageIndex===6)?player.radius*1.4>enemy.radius*1.8:player.mass>enemy.mass*1.18);
-    let drive=playerDominates?-1:1;
-    if(enemy.behavior==="orbit") drive=playerDominates?-1:.52;
-    if(enemy.behavior==="turret") drive=dist>520?.35:dist<330?-.5:0;
-    const orbit=enemy.behavior==="orbit"?.75:enemy.behavior==="swarm"?.38:0;
+    const playerDominates=enemyEdible(enemy);
+    const hunting=attackers.has(index)&&player.hit<=0&&!playerDominates;
+    let drive=playerDominates?(stageIndex<=4?1:-1):hunting?1:-.15;
+    if(enemy.behavior==="orbit") drive=playerDominates?(stageIndex<=4?1:-1):hunting?.52:-.1;
+    if(enemy.behavior==="turret"&&!playerDominates) drive=dist>520?.35:dist<330?-.5:0;
+    const orbit=playerDominates?0:enemy.behavior==="orbit"?.75:enemy.behavior==="swarm"?.38:0;
     enemy.vx+=(ex/dist*drive-ey/dist*orbit)*enemy.speed*dt;
     enemy.vy+=(ey/dist*drive+ex/dist*orbit)*enemy.speed*dt;
-    const enemyCap=enemy.speed*(enemy.behavior==="rival"?1.2:1),enemySpeed=Math.hypot(enemy.vx,enemy.vy)||1;
+    if(playerDominates&&stageIndex<=4){const pullRange=stageProgress()>.55?1800:380+player.radius*2.8;if(dist<pullRange){const pull=(1-Math.min(1,dist/pullRange))*(240+player.radius*3.4);enemy.vx+=ex/dist*pull*dt;enemy.vy+=ey/dist*pull*dt;}}
+    const enemyCap=enemy.speed*(enemy.behavior==="rival"?1.2:playerDominates?(stageIndex<=4?1.15:.62):1),enemySpeed=Math.hypot(enemy.vx,enemy.vy)||1;
     if(enemySpeed>enemyCap){enemy.vx=enemy.vx/enemySpeed*enemyCap;enemy.vy=enemy.vy/enemySpeed*enemyCap;}
     const enemyDrag=Math.pow(.975,dt*60);enemy.vx*=enemyDrag;enemy.vy*=enemyDrag;enemy.x+=enemy.vx*dt;enemy.y+=enemy.vy*dt;
     if(enemy.x<30||enemy.x>world.width-30)enemy.vx*=-1;if(enemy.y<30||enemy.y>world.height-30)enemy.vy*=-1;
     enemy.x=Math.max(30,Math.min(world.width-30,enemy.x));enemy.y=Math.max(30,Math.min(world.height-30,enemy.y));
-    if(enemy.fire){enemy.fireTimer-=dt;if(enemy.fireTimer<=0&&dist<820){enemy.fireTimer=enemy.fire;const lead=dist/390;const tx=player.x+player.vx*lead*.35-enemy.x,ty=player.y+player.vy*lead*.35-enemy.y,tl=Math.hypot(tx,ty)||1;projectiles.push({x:enemy.x,y:enemy.y,vx:tx/tl*390,vy:ty/tl*390,radius:4,color:enemy.color,life:3});}}
-    if(dist<player.radius+enemy.radius){
+    if(enemy.fire){enemy.fireTimer-=dt;if(hunting&&enemy.fireTimer<=0&&dist<820){enemy.fireTimer=enemy.fire;const lead=dist/390;const tx=player.x+player.vx*lead*.35-enemy.x,ty=player.y+player.vy*lead*.35-enemy.y,tl=Math.hypot(tx,ty)||1;projectiles.push({x:enemy.x,y:enemy.y,vx:tx/tl*390,vy:ty/tl*390,radius:4,color:enemy.color,life:3});}}
+    if(dist<player.radius+enemy.radius+(playerDominates&&stageIndex<=4?56:0)){
       if(playerDominates){feed(enemy.mass*.48,enemy.color,enemy.x,enemy.y,enemy.radius*2);cameraKick=1;return false;}
-      if(enemy.contact<=0&&player.hit<=0){loseMass(stageStartMass(stageIndex)*.055,`${enemy.label} hit`);player.vx-=ex/dist*520;player.vy-=ey/dist*520;enemy.vx+=ex/dist*260;enemy.vy+=ey/dist*260;player.hit=.9;enemy.contact=1;cameraKick=.8;}
+      if(enemy.contact<=0&&player.hit<=0){loseMass(stageStartMass(stageIndex)*.035,`${enemy.label} hit`);player.vx-=ex/dist*520;player.vy-=ey/dist*520;enemy.vx+=ex/dist*260;enemy.vy+=ey/dist*260;player.hit=1.15;enemy.contact=1;cameraKick=.8;}
     }
     return true;
   });
@@ -670,7 +679,7 @@ function drawObject(o,c){
   if(near&&hudClear(p.x,p.y+r+13)){ctx.globalAlpha=.7;ctx.fillStyle="#eafcff";ctx.font="bold 8px ui-monospace,monospace";ctx.textAlign="center";ctx.fillText(o.label.toUpperCase(),0,r+13);}
   ctx.restore();
 }
-function drawEnemy(enemy,c){const p=screen(enemy,c);if(p.x<-80||p.x>width+80||p.y<-80||p.y>height+80)return;const r=Math.max(3,Math.min(64,enemy.radius*c.zoom)),dominates=player.mass>enemy.mass*1.18,near=Math.hypot(enemy.x-player.x,enemy.y-player.y)<420;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(enemy.phase);
+function drawEnemy(enemy,c){const p=screen(enemy,c);if(p.x<-80||p.x>width+80||p.y<-80||p.y>height+80)return;const r=Math.max(3,Math.min(64,enemy.radius*c.zoom)),dominates=enemyEdible(enemy),near=Math.hypot(enemy.x-player.x,enemy.y-player.y)<420;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(enemy.phase);
   ctx.shadowColor=enemy.color;ctx.shadowBlur=18;ctx.strokeStyle=enemy.color;ctx.fillStyle=dominates?"rgba(8,16,24,.84)":enemy.color;ctx.lineWidth=2;
   if((stageIndex===5||stageIndex===6)&&art.characters.complete&&art.characters.naturalWidth){const drone=enemy.label.includes("sentry")||stageIndex===6,[sx,sy,sw,sh]=drone?[1110,0,120,108]:[780,0,120,112];ctx.drawImage(art.characters,sx,sy,sw,sh,-r*1.35,-r*1.35,r*2.7,r*2.7);ctx.shadowBlur=0;ctx.rotate(-enemy.phase);if(near&&hudClear(p.x,p.y+r+17)){ctx.fillStyle=dominates?"#85f7e4":"#ffcfda";ctx.font="bold 9px ui-monospace,monospace";ctx.textAlign="center";ctx.fillText(`${dominates?"EDIBLE":"THREAT"} · ${enemy.label.toUpperCase()}`,0,r+17);}ctx.restore();return;}
   if(enemy.behavior==="rival"){ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();ctx.stroke();for(let i=0;i<3;i++){ctx.rotate(2.1);ctx.beginPath();ctx.ellipse(0,0,r*2.1,r*.38,0,0,Math.PI*2);ctx.stroke();}}
