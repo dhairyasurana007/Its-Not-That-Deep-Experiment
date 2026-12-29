@@ -66,7 +66,7 @@ let objects=[], enemies=[], projectiles=[], effects=[], motes=[], mapRooms=[], s
 let selectedStartStage=0;
 let feedCombo=0,comboTimer=0,bestCombo=0;
 let musicEnabled=true;
-let runStartedAt=0,totalConsumed=0,stageStartedAt=0,massDeltaTimer=0,collapseLock=0,hazardNoticeTimer=0,peakMass=1;
+let runStartedAt=0,totalConsumed=0,stageStartedAt=0,massDeltaTimer=0,collapseLock=0,hazardNoticeTimer=0,peakMass=1,damageFlash=0;
 let tutorialActive=false,tutorialStep=0,touchMove={x:0,y:0,active:false},touchDashQueued=false;
 const tutorialSteps=[
   {title:"Move", text:"Use WASD, the arrow keys, or the left stick on a phone to drift."},
@@ -124,6 +124,7 @@ function noteMassChange(delta,reason){
 function loseMass(amount,reason){
   const before=player.mass;
   player.mass=Math.max(stageStartMass(stageIndex)*.18,player.mass-amount);
+  damageFlash=.85;
   noteMassChange(player.mass-before,reason);
   if(player.mass<=stageStartMass(stageIndex)*.38)collapsePlayer(reason);
 }
@@ -307,7 +308,7 @@ function updateUi(){
   else {const progress=Math.floor(stageProgress()*100);ui.hint.textContent=`${progress}% MASS TO SCALE BREACH · ${threat}${feedCombo>1?` · ${feedCombo}× feed\u00a0chain`:""}${player.mass<start*.7?" · MASS CRITICAL":""}`;}
   if(massDeltaTimer<=0){massDelta.hidden=true;massReadout.classList.remove("is-hit");}
 }
-function reset(){ stageIndex=selectedStartStage; elapsed=0; transitionTimer=0;scaleVeilTimer=0;hazardNoticeTimer=0;stageTransition=false;paused=false;document.body.classList.remove("is-paused");feedCombo=0;comboTimer=0;bestCombo=0;collapseLock=0;player.x=world.width/2;player.y=world.height/2;player.vx=0;player.vy=0;player.mass=stageStartMass(stageIndex);peakMass=player.mass;player.radius=12;player.hit=3.2;player.pulse=0;player.dash=0;massDeltaTimer=0;massDelta.hidden=true;massDelta.textContent="";massReadout.classList.remove("is-hit");buildLadder();makeObjects();cameraState.x=player.x;cameraState.y=player.y;updateUi();ending.hidden=true;defeat.hidden=true;stageStartedAt=performance.now(); }
+function reset(){ stageIndex=selectedStartStage; elapsed=0; transitionTimer=0;scaleVeilTimer=0;hazardNoticeTimer=0;stageTransition=false;paused=false;document.body.classList.remove("is-paused");feedCombo=0;comboTimer=0;bestCombo=0;collapseLock=0;player.x=world.width/2;player.y=world.height/2;player.vx=0;player.vy=0;player.mass=stageStartMass(stageIndex);peakMass=player.mass;player.radius=12;player.hit=3.2;player.pulse=0;player.dash=0;massDeltaTimer=0;massDelta.hidden=true;massDelta.textContent="";massReadout.classList.remove("is-hit");damageFlash=0;buildLadder();makeObjects();cameraState.x=player.x;cameraState.y=player.y;updateUi();ending.hidden=true;defeat.hidden=true;stageStartedAt=performance.now(); }
 function syncOriginMusic(){originMusic.volume=.42;originMusic.muted=!musicEnabled;originAudioButton.textContent=musicEnabled?"Music On":"Music Off";originAudioButton.setAttribute("aria-pressed",String(musicEnabled));if(musicEnabled)originMusic.play().catch(()=>{});}
 function setTouchVisible(visible){touchControls.hidden=!(touchCapable&&visible);if(pauseButton)pauseButton.hidden=!(touchCapable&&visible);}
 function begin(){
@@ -377,7 +378,7 @@ function killPlayerWithAntimatter(){
   const floor=Math.max(stageStartMass(stageIndex)*.72,peakMass-span*.06);
   player.mass=Math.max(floor,player.mass-span*.025);
   noteMassChange(player.mass-before,"antimatter graze");
-  player.hit=6.5;player.vx*=.25;player.vy*=.25;cameraKick=1;hazardNoticeTimer=1.8;
+  damageFlash=.85;player.hit=6.5;player.vx*=.25;player.vy*=.25;cameraKick=1;hazardNoticeTimer=1.8;
   effects.push({x:player.x,y:player.y,color:"#ff244f",life:1.1,max:1.1,r:110});
   document.querySelector("#transitionEyebrow").textContent="CONTAINMENT ALERT";
   ui.transitionTitle.textContent="ANTIMATTER GRAZE";
@@ -742,8 +743,8 @@ function drawScaleVeil(){
   glow.addColorStop(0,`rgba(215,255,250,${alpha*.96})`);glow.addColorStop(.2,`rgba(76,190,210,${alpha*.88})`);glow.addColorStop(.62,`rgba(3,10,19,${alpha*.98})`);glow.addColorStop(1,`rgba(0,2,7,${alpha})`);
   ctx.fillStyle=glow;ctx.fillRect(0,0,width,height);
 }
-function draw(){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.shadowBlur=0;ctx.clearRect(0,0,width,height);const c=camera();enemyLabelSlots=[];objectLabelSlots=[];drawBackdrop(stages[stageIndex],c);drawScaleRoutes(c);drawStageMap(c);for(const o of objects)drawObject(o,c);drawCivilians(c);for(const enemy of enemies)drawEnemy(enemy,c);drawProjectiles(c);drawAntimatterLasers(c);drawEffects(c);drawPlayer(c);drawEdgeSignals(c);drawMomentum();drawMapRadar();drawAbilityStatus();if(player.hit>0){ctx.fillStyle=`rgba(255,50,80,${Math.min(.7,player.hit*.18)})`;ctx.fillRect(0,0,width,height);}drawScaleVeil();drawPauseOverlay();}
-function frame(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;if(running&&!paused)update(dt);draw();requestAnimationFrame(frame);}
+function draw(){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.shadowBlur=0;ctx.clearRect(0,0,width,height);const c=camera();enemyLabelSlots=[];objectLabelSlots=[];drawBackdrop(stages[stageIndex],c);drawScaleRoutes(c);drawStageMap(c);for(const o of objects)drawObject(o,c);drawCivilians(c);for(const enemy of enemies)drawEnemy(enemy,c);drawProjectiles(c);drawAntimatterLasers(c);drawEffects(c);drawPlayer(c);drawEdgeSignals(c);drawMomentum();drawMapRadar();drawAbilityStatus();if(damageFlash>0&&!paused){ctx.fillStyle=`rgba(255,50,80,${Math.min(.55,damageFlash*.5)})`;ctx.fillRect(0,0,width,height);}drawScaleVeil();drawPauseOverlay();}
+function frame(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;if(running&&!paused)update(dt);damageFlash=Math.max(0,damageFlash-dt);draw();requestAnimationFrame(frame);}
 
 function bindTouchControls(){
   if(!touchStick)return;
