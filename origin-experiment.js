@@ -197,6 +197,16 @@ function buildLaboratoryMap(){
   for(let i=0;i<12;i++){const a=i/12*Math.PI*2,x=cx+Math.cos(a)*575,y=cy+Math.sin(a)*430;addStructure(x,y,86,62,"antimatter interceptor",i%2?"#ff52df":"#66e8ff",.14);}
   for(let i=0;i<48;i++){const room=mapRooms[1+i%(mapRooms.length-1)];const x=room.x+90+seeded(i,74)*(room.w-180),y=room.y+90+seeded(i,75)*(room.h-180);addStructure(x,y,42+seeded(i,76)*82,30+seeded(i,77)*56,i%7===0?"containment pod":i%4===0?"lab console":"equipment",i%7===0?"#80f7e5":"#ffb45e",.12);}
   addRoomMatter(mapRooms[0],26,"containment debris",.09,8,131);addRoomMatter(mapRooms[1],24,"specimen culture",.055,7,141);addRoomMatter(mapRooms[4],30,"bio sample",.045,6,151);addRoomMatter(mapRooms[5],14,"reactor condensate",.13,13,161);addRoomMatter(mapRooms[8],18,"fabrication stock",.09,11,171);
+  addRoom(1510,390,330,200,"SERVICE CORRIDOR","#142433");
+  addRoom(3360,390,330,200,"SERVICE CORRIDOR","#142433");
+  addRoom(1540,980,310,340,"SERVICE CORRIDOR","#142433");
+  addRoom(3350,980,310,340,"SERVICE CORRIDOR","#142433");
+  addRoom(1540,2140,300,320,"SERVICE CORRIDOR","#142433");
+  addRoom(3360,2140,330,320,"SERVICE CORRIDOR","#142433");
+  addRoom(700,940,420,380,"SERVICE CORRIDOR","#142433");
+  addRoom(4000,940,420,380,"SERVICE CORRIDOR","#142433");
+  addRoom(700,2080,420,360,"SERVICE CORRIDOR","#142433");
+  addRoom(4000,2080,420,360,"SERVICE CORRIDOR","#142433");
   addCivilians(76,"alien scientist","#80f7b1");player.x=cx;player.y=cy;
 }
 function buildStationMap(){
@@ -210,6 +220,12 @@ function buildStationMap(){
   corridors.forEach(([x,y,w,h],i)=>{addRoom(x,y,w,h,"TRANSIT TUBE","#102b3b");addStructure(x+w/2,y-14,w,22,"hull conduit","#6bb7d8",.1);addStructure(x+w/2,y+h+14,w,22,"hull conduit","#6bb7d8",.1);});
   for(let i=0;i<54;i++){const room=mapRooms[i%9];const x=room.x+85+seeded(i,80)*(room.w-170),y=room.y+75+seeded(i,81)*(room.h-150);addStructure(x,y,58+seeded(i,82)*78,36+seeded(i,83)*48,i%7===0?"escape craft":i%5===0?"reactor pod":i%3===0?"habitat pod":"station module",i%7===0?"#ffcf72":"#68bfff",.13);}
   addRoomMatter(mapRooms[0],24,"command debris",.09,8,171);addRoomMatter(mapRooms[1],22,"habitat cluster",.07,8,181);addRoomMatter(mapRooms[4],16,"cargo pallet",.12,13,191);addRoomMatter(mapRooms[5],14,"escape craft",.11,13,201);addRoomMatter(mapRooms[6],16,"fabrication assembly",.12,12,211);addRoomMatter(mapRooms[7],12,"reactor core",.18,16,221);addRoomMatter(mapRooms[8],14,"escape pod",.1,12,231);
+  addRoom(1750,1060,470,490,"ACCESS DECK","#102433");
+  addRoom(3980,1040,470,500,"ACCESS DECK","#102433");
+  addRoom(1730,2450,550,410,"ACCESS DECK","#102433");
+  addRoom(3920,2460,550,400,"ACCESS DECK","#102433");
+  addRoom(1980,1060,520,390,"ACCESS DECK","#102433");
+  addRoom(3700,1060,750,480,"ACCESS DECK","#102433");
   addCivilians(64,"station crew","#83d6ff");player.x=world.width/2;player.y=world.height/2;
 }
 function buildSpaceStage(){
@@ -260,7 +276,7 @@ function updateUi(){
   ui.scaleMeasure.textContent=`Event horizon: ${s.measure}`; ui.mass.textContent=player.mass<1000?player.mass.toFixed(2):player.mass.toExponential(2);
   ui.growth.style.width=`${Math.min(100,(player.mass-start)/(end-start)*100)}%`; ui.location.textContent=s.location; ui.objective.textContent=s.objective;
   const threat=`${enemies.length} ${pluralize(enemies.length,opposition[stageIndex].label)} active`;
-  if(stageIndex===5||stageIndex===6){const progress=mapDestructionProgress(),destroyed=Math.floor(progress*100);if(stageIndex===5)ui.objective.textContent=progress<.12?"Escape the antimatter interceptor ring":progress<.34?"Breach security and enter the research wings":progress<.58?"Consume the laboratory power and specimen systems":"Reach the evacuation deck and collapse the laboratory";else ui.objective.textContent=progress<.18?"Break out of central command":progress<.42?"Choose a route through habitation, cargo, or the hangars":progress<.62?"Consume the reactor network and disable evacuation":"Collapse the remaining station and reach open space";ui.hint.textContent=`MAP DESTRUCTION ${destroyed}% · ${civilians.length} civilians fleeing · ${enemies.length} defenders active${feedCombo>1?` · ${feedCombo}× feed chain`:""}${player.mass<start*.7?" · MASS CRITICAL":""}`;}
+  if(stageIndex===5||stageIndex===6){const progress=mapDestructionProgress(),destroyed=Math.floor(progress*100),needPct=stageIndex===5?36:38;if(stageIndex===5)ui.objective.textContent=progress<.12?"Escape the antimatter interceptor ring":progress<.34?"Breach security and enter the research wings":progress<.58?"Consume the laboratory power and specimen systems":"Reach the evacuation deck and collapse the laboratory";else ui.objective.textContent=progress<.18?"Break out of central command":progress<.42?"Choose a route through habitation, cargo, or the hangars":progress<.62?"Consume the reactor network and disable evacuation":"Collapse the remaining station and reach open space";ui.hint.textContent=`MAP DESTRUCTION ${destroyed}% · NEED ${needPct}% · ${civilians.length} civilians fleeing · ${enemies.length} defenders active${feedCombo>1?` · ${feedCombo}× feed chain`:""}${player.mass<start*.7?" · MASS CRITICAL":""}`;}
   else {const progress=Math.floor(stageProgress()*100);ui.hint.textContent=`${progress}% TO SCALE BREACH · ${threat}${feedCombo>1?` · ${feedCombo}× feed chain`:""}${player.mass<start*.7?" · MASS CRITICAL":""}`;}
   if(massDeltaTimer<=0){massDelta.hidden=true;massReadout.classList.remove("is-hit");}
 }
@@ -556,6 +572,8 @@ function drawCodeStationPart(part,p,w,h){
 function drawStageMap(c){
   if(stageIndex!==5&&stageIndex!==6)return;
   ctx.save();
+  const deckA=screen({x:0,y:0},c),deckB=screen({x:world.width,y:world.height},c);
+  ctx.fillStyle=stageIndex===6?"#0b1824":"#121820";ctx.fillRect(deckA.x,deckA.y,deckB.x-deckA.x,deckB.y-deckA.y);
   for(const room of mapRooms)for(const tile of room.tiles){
     const p=screen(tile,c),w=tile.w*c.zoom,h=tile.h*c.zoom;
     if(stageIndex===6)drawStationFloorTile(room,tile,p,w,h);
