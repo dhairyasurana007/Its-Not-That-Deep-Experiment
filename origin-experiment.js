@@ -66,7 +66,7 @@ let objects=[], enemies=[], projectiles=[], effects=[], motes=[], mapRooms=[], s
 let selectedStartStage=0;
 let feedCombo=0,comboTimer=0,bestCombo=0;
 let musicEnabled=true;
-let runStartedAt=0,totalConsumed=0,stageStartedAt=0,massDeltaTimer=0,collapseLock=0,hazardNoticeTimer=0,peakMass=1,damageFlash=0;
+let runStartedAt=0,playedMs=0,totalConsumed=0,stageStartedAt=0,massDeltaTimer=0,collapseLock=0,hazardNoticeTimer=0,peakMass=1,damageFlash=0;
 let tutorialActive=false,tutorialStep=0,touchMove={x:0,y:0,active:false},touchDashQueued=false;
 const tutorialSteps=[
   {title:"Move", text:"Use WASD, the arrow keys, or the left stick on a phone to drift."},
@@ -312,7 +312,7 @@ function reset(){ stageIndex=selectedStartStage; elapsed=0; transitionTimer=0;sc
 function syncOriginMusic(){originMusic.volume=.42;originMusic.muted=!musicEnabled;originAudioButton.textContent=musicEnabled?"Music On":"Music Off";originAudioButton.setAttribute("aria-pressed",String(musicEnabled));if(musicEnabled)originMusic.play().catch(()=>{});}
 function setTouchVisible(visible){touchControls.hidden=!(touchCapable&&visible);if(pauseButton)pauseButton.hidden=!(touchCapable&&visible);}
 function begin(){
-  reset();intro.hidden=true;document.body.classList.remove("menu-open");running=true;last=performance.now();runStartedAt=performance.now();totalConsumed=0;setTouchVisible(true);if(musicEnabled)originMusic.play().catch(()=>{});
+  reset();intro.hidden=true;document.body.classList.remove("menu-open");running=true;last=performance.now();runStartedAt=performance.now();playedMs=0;totalConsumed=0;setTouchVisible(true);if(musicEnabled)originMusic.play().catch(()=>{});
   if(!localStorage.getItem(TUTORIAL_KEY))startTutorial();
 }
 function showLevelMenu(){running=false;keys.clear();selectedStartStage=stageIndex;renderLevelSelect();ending.hidden=true;defeat.hidden=true;tutorial.hidden=true;tutorialActive=false;intro.hidden=false;document.body.classList.add("menu-open");setTouchVisible(false);}
@@ -323,7 +323,7 @@ function finishTutorial(){tutorialActive=false;tutorial.hidden=true;paused=false
 
 function beginBreach(){
   if(stageTransition)return;
-  if(stageIndex>=stages.length-1){running=false;setTouchVisible(false);const seconds=Math.max(1,Math.round((performance.now()-runStartedAt)/1000)),minutes=Math.floor(seconds/60),remainder=String(seconds%60).padStart(2,"0");runSummary.textContent=`RUN ${minutes}:${remainder} · ${totalConsumed} CONSUMED · BEST CHAIN ${bestCombo}× · FINAL MASS ${player.mass.toExponential(2)}`;ending.hidden=false;return;}
+  if(stageIndex>=stages.length-1){running=false;setTouchVisible(false);const seconds=Math.max(1,Math.round(playedMs/1000)),minutes=Math.floor(seconds/60),remainder=String(seconds%60).padStart(2,"0");runSummary.textContent=`RUN ${minutes}:${remainder} · ${totalConsumed} CONSUMED · BEST CHAIN ${bestCombo}× · FINAL MASS ${player.mass.toExponential(2)}`;ending.hidden=false;return;}
   stageTransition=true;transitionTimer=2.35;
   document.querySelector("#transitionEyebrow").textContent="SCALE BREACH";
   ui.transitionTitle.textContent=`${stages[stageIndex].name} limit reached`;ui.transitionCopy.textContent="The horizon fills the frame. Pulling back to the next order of scale…";
@@ -744,7 +744,7 @@ function drawScaleVeil(){
   ctx.fillStyle=glow;ctx.fillRect(0,0,width,height);
 }
 function draw(){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.shadowBlur=0;ctx.clearRect(0,0,width,height);const c=camera();enemyLabelSlots=[];objectLabelSlots=[];drawBackdrop(stages[stageIndex],c);drawScaleRoutes(c);drawStageMap(c);for(const o of objects)drawObject(o,c);drawCivilians(c);for(const enemy of enemies)drawEnemy(enemy,c);drawProjectiles(c);drawAntimatterLasers(c);drawEffects(c);drawPlayer(c);drawEdgeSignals(c);drawMomentum();drawMapRadar();drawAbilityStatus();if(damageFlash>0&&!paused){ctx.fillStyle=`rgba(255,50,80,${Math.min(.55,damageFlash*.5)})`;ctx.fillRect(0,0,width,height);}drawScaleVeil();drawPauseOverlay();}
-function frame(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;if(running&&!paused)update(dt);damageFlash=Math.max(0,damageFlash-dt);draw();requestAnimationFrame(frame);}
+function frame(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;if(running&&!paused){playedMs+=dt*1000;update(dt);}damageFlash=Math.max(0,damageFlash-dt);draw();requestAnimationFrame(frame);}
 
 function bindTouchControls(){
   if(!touchStick)return;
