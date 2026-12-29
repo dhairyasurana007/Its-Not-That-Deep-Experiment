@@ -303,9 +303,10 @@ function beginBreach(){
   transitionCard.hidden=false;transitionCard.style.animation="none";void transitionCard.offsetWidth;transitionCard.style.animation="breach 2.35s both";
 }
 function completeBreach(){
+  const previousMass=player.mass;
   stageIndex++; player.mass=stageStartMass(stageIndex); player.vx*=.25;player.vy*=.25; cameraKick=0; feedCombo=0; comboTimer=0; collapseLock=0; player.hit=1.6;
   makeObjects();player.x=world.width/2;player.y=world.height/2;buildLadder();updateUi();scaleVeilTimer=.72;stageTransition=false;stageStartedAt=performance.now();
-  ui.transitionTitle.textContent=stages[stageIndex].name;ui.transitionCopy.textContent=stages[stageIndex].copy;
+  ui.transitionTitle.textContent=stages[stageIndex].name;ui.transitionCopy.textContent=`${stages[stageIndex].copy} Mass recalibrated from ${formatMass(previousMass)} to ${formatMass(player.mass)} for this scale.`;
   transitionCard.style.animation="none";void transitionCard.offsetWidth;transitionCard.style.animation="breach .72s both";
 }
 function updateStageMap(dt){
