@@ -377,6 +377,7 @@ function killPlayerWithAntimatter(){
   noteMassChange(player.mass-before,"antimatter graze");
   player.hit=6.5;player.vx*=.25;player.vy*=.25;cameraKick=1;hazardNoticeTimer=1.8;
   effects.push({x:player.x,y:player.y,color:"#ff244f",life:1.1,max:1.1,r:110});
+  document.querySelector("#transitionEyebrow").textContent="CONTAINMENT ALERT";
   ui.transitionTitle.textContent="ANTIMATTER GRAZE";
   ui.transitionCopy.textContent="The beam stripped a little mass. Clear the lane while the field resets.";
   transitionCard.hidden=false;
