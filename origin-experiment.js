@@ -378,8 +378,9 @@ function update(dt){
   if(touchMove.active){dx+=touchMove.x;dy+=touchMove.y;}
   const len=Math.hypot(dx,dy)||1;dx/=len;dy/=len;
   player.dash=Math.max(0,player.dash-dt); const boosting=((keys.has("shift")||touchDashQueued)&&player.dash<=0); if(boosting)player.dash=.48; touchDashQueued=false;
-  const thrust=boosting?2150:1120, drag=Math.pow(.89,dt*60);player.vx=(player.vx+dx*thrust*dt)*drag;player.vy=(player.vy+dy*thrust*dt)*drag;
-  const cap=boosting?880:520,speed=Math.hypot(player.vx,player.vy);if(speed>cap){player.vx=player.vx/speed*cap;player.vy=player.vy/speed*cap;}
+  const pace=stageIndex===5||stageIndex===6?1.32:1;
+  const thrust=(boosting?2150:1120)*pace, drag=Math.pow(.89,dt*60);player.vx=(player.vx+dx*thrust*dt)*drag;player.vy=(player.vy+dy*thrust*dt)*drag;
+  const cap=(boosting?880:520)*pace,speed=Math.hypot(player.vx,player.vy);if(speed>cap){player.vx=player.vx/speed*cap;player.vy=player.vy/speed*cap;}
   player.x=Math.max(25,Math.min(world.width-25,player.x+player.vx*dt));player.y=Math.max(25,Math.min(world.height-25,player.y+player.vy*dt));player.angle+=dt*(1.5+speed/500);player.radius=visualRadius();
   const cameraFollow=1-Math.exp(-dt*7.5);cameraState.x+=(player.x-cameraState.x)*cameraFollow;cameraState.y+=(player.y-cameraState.y)*cameraFollow;
   player.hit=Math.max(0,player.hit-dt);
@@ -580,6 +581,7 @@ function drawStageMap(c){
   ctx.fillStyle=stageIndex===6?"#0b1824":"#121820";ctx.fillRect(deckA.x,deckA.y,deckB.x-deckA.x,deckB.y-deckA.y);
   for(const room of mapRooms)for(const tile of room.tiles){
     const p=screen(tile,c),w=tile.w*c.zoom,h=tile.h*c.zoom;
+    if(p.x+w<0||p.y+h<0||p.x>width||p.y>height)continue;
     if(stageIndex===6)drawStationFloorTile(room,tile,p,w,h);
     else {ctx.fillStyle=room.color;ctx.fillRect(p.x,p.y,w,h);ctx.strokeStyle="rgba(120,200,230,.25)";ctx.lineWidth=1;ctx.strokeRect(p.x+1,p.y+1,w-2,h-2);ctx.fillStyle="rgba(130,225,255,.18)";ctx.fillRect(p.x+5,p.y+5,Math.max(1,w-10),2);}
   }
@@ -690,7 +692,7 @@ function drawScaleVeil(){
   ctx.fillStyle=glow;ctx.fillRect(0,0,width,height);
 }
 function draw(){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.shadowBlur=0;ctx.clearRect(0,0,width,height);const c=camera();drawBackdrop(stages[stageIndex],c);drawScaleRoutes(c);drawStageMap(c);for(const o of objects)drawObject(o,c);drawCivilians(c);for(const enemy of enemies)drawEnemy(enemy,c);drawProjectiles(c);drawAntimatterLasers(c);drawEffects(c);drawPlayer(c);drawEdgeSignals(c);drawMomentum();drawMapRadar();drawAbilityStatus();if(player.hit>0){ctx.fillStyle=`rgba(255,50,80,${Math.min(.7,player.hit*.18)})`;ctx.fillRect(0,0,width,height);}drawScaleVeil();drawPauseOverlay();}
-function frame(now){const dt=Math.min(.033,(now-last)/1000||0);last=now;if(running&&!paused)update(dt);draw();requestAnimationFrame(frame);}
+function frame(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;if(running&&!paused)update(dt);draw();requestAnimationFrame(frame);}
 
 function bindTouchControls(){
   if(!touchStick)return;
