@@ -85,7 +85,8 @@ button, a { font: inherit; }
 .run-summary { margin: -6px 0 22px; color: #8df7e7; font: 700 11px/1.7 ui-monospace,monospace; letter-spacing: .08em; text-transform: uppercase; }
 .origin-ending a { margin-top: 18px; color: #9eb0ba; }
 
-.transition-card { position: fixed; z-index: 5; left: 50%; top: 28%; transform: translateX(-50%); min-width: min(340px,70vw); text-align: center; padding: 13px 20px; background: rgba(2,8,14,.72); border: 1px solid rgba(130,247,229,.38); box-shadow: 0 0 50px rgba(98,234,214,.12); backdrop-filter: blur(9px); animation: breach 1.8s both; pointer-events: none; }
+.transition-card { position: fixed; z-index: 5; left: 50%; top: 22%; transform: translateX(-50%); width: min(560px, calc(100vw - 40px)); text-align: center; padding: 13px 20px; background: rgba(2,8,14,.72); border: 1px solid rgba(130,247,229,.38); box-shadow: 0 0 50px rgba(98,234,214,.12); backdrop-filter: blur(9px); animation: breach 1.8s both; pointer-events: none; }
+body.is-paused .transition-card { visibility: hidden; }
 .touch-controls { position: fixed; z-index: 4; inset: auto 16px 18px; display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none; }
 .touch-stick { pointer-events: auto; width: 118px; height: 118px; border-radius: 50%; border: 1px solid rgba(141,247,231,.4); background: rgba(4,14,20,.55); position: relative; touch-action: none; }
 .touch-knob { position: absolute; width: 48px; height: 48px; border-radius: 50%; left: 35px; top: 35px; background: rgba(141,247,231,.85); box-shadow: 0 0 18px rgba(98,234,214,.35); }
@@ -95,7 +96,7 @@ body.is-touch .objective-card { bottom: 148px; }
 body.is-touch .origin-hud { inset: 12px 12px auto; }
 .transition-card small { color: #80f7e5; letter-spacing: .25em; }
 .transition-card strong { display: block; font-size: 20px; margin: 4px; }
-.transition-card span { color: #a9b9c1; }
+.transition-card span { display: block; color: #a9b9c1; line-height: 1.45; text-wrap: pretty; }
 @keyframes breach { 0%{opacity:0;transform:translate(-50%,-10px) scale(.96)} 15%,75%{opacity:1;transform:translate(-50%,0) scale(1)} 100%{opacity:0;transform:translate(-50%,-10px) scale(1.02)} }
 
 .planetary-handoff { position: fixed; z-index: 20; inset: 0; overflow: hidden; display: grid; place-content: center; text-align: center; background: radial-gradient(circle at 50% 50%,#183e64 0,#06101e 38%,#01030a 76%); opacity: 0; transform: scale(1.35); transition: opacity .25s,transform 1.2s cubic-bezier(.15,.8,.22,1); pointer-events: none; }
