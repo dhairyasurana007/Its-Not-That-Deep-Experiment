@@ -631,8 +631,9 @@ function drawStageMap(c){
   ctx.shadowBlur=0;ctx.restore();
 }
 function hudClear(x,y){
-  if(y<118||(x>width-190&&y>height*.22&&y<height*.78))return false;
+  if(y<118||(x>width-230&&y>height*.18&&y<height*.82))return false;
   if(x<470&&y>height-190)return false;
+  if(y>height-58)return false;
   if((stageIndex===5||stageIndex===6)&&x>width-360&&y>height-320)return false;
   return true;
 }
@@ -695,15 +696,26 @@ function drawObject(o,c){
     ctx.save();ctx.scale(1,.48);for(let arm=0;arm<3;arm++){ctx.rotate(Math.PI*2/3);ctx.strokeStyle=arm===0?"#f0bcff":"rgba(130,194,255,.65)";ctx.lineWidth=Math.max(1,r*.17);ctx.beginPath();for(let t=0;t<Math.PI*2.6;t+=.16){const rr=r*.12+t*r*.18;ctx.lineTo(Math.cos(t)*rr,Math.sin(t)*rr);}ctx.stroke();}ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(0,0,r*.32,0,Math.PI*2);ctx.fill();ctx.restore();
   }
   ctx.shadowBlur=0;
-  if(near&&hudClear(p.x,p.y+r+13)){ctx.globalAlpha=.7;ctx.fillStyle="#eafcff";ctx.font="bold 8px ui-monospace,monospace";ctx.textAlign="center";ctx.fillText(o.label.toUpperCase(),0,r+13);}
+  if(near&&takeObjectLabel(p.x,p.y+r+13)){ctx.globalAlpha=.7;ctx.fillStyle="#eafcff";ctx.font="bold 8px ui-monospace,monospace";ctx.textAlign="center";ctx.fillText(o.label.toUpperCase(),0,r+13);}
   ctx.restore();
+}
+let enemyLabelSlots=[],objectLabelSlots=[];
+function takeObjectLabel(x,y){
+  if(!hudClear(x,y)||x>width-250)return false;
+  if(objectLabelSlots.length>=7||objectLabelSlots.some(slot=>Math.hypot(slot.x-x,slot.y-y)<78))return false;
+  objectLabelSlots.push({x,y});return true;
+}
+function takeEnemyLabel(x,y){
+  if(!hudClear(x,y)||x>width-250)return false;
+  if(enemyLabelSlots.length>=2||enemyLabelSlots.some(slot=>Math.hypot(slot.x-x,slot.y-y)<190))return false;
+  enemyLabelSlots.push({x,y});return true;
 }
 function drawEnemy(enemy,c){const p=screen(enemy,c);if(p.x<-80||p.x>width+80||p.y<-80||p.y>height+80)return;const r=Math.max(3,Math.min(64,enemy.radius*c.zoom)),dominates=enemyEdible(enemy),near=Math.hypot(enemy.x-player.x,enemy.y-player.y)<420;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(enemy.phase);
   ctx.shadowColor=enemy.color;ctx.shadowBlur=18;ctx.strokeStyle=enemy.color;ctx.fillStyle=dominates?"rgba(8,16,24,.84)":enemy.color;ctx.lineWidth=2;
-  if((stageIndex===5||stageIndex===6)&&art.characters.complete&&art.characters.naturalWidth){const drone=enemy.label.includes("sentry")||stageIndex===6,[sx,sy,sw,sh]=drone?[1110,0,120,108]:[780,0,120,112];ctx.drawImage(art.characters,sx,sy,sw,sh,-r*1.35,-r*1.35,r*2.7,r*2.7);ctx.shadowBlur=0;ctx.rotate(-enemy.phase);if(near&&hudClear(p.x,p.y+r+17)){ctx.fillStyle=dominates?"#85f7e4":"#ffcfda";ctx.font="bold 9px ui-monospace,monospace";ctx.textAlign="center";ctx.fillText(`${dominates?"EDIBLE":"THREAT"} · ${enemy.label.toUpperCase()}`,0,r+17);}ctx.restore();return;}
+  if((stageIndex===5||stageIndex===6)&&art.characters.complete&&art.characters.naturalWidth){const drone=enemy.label.includes("sentry")||stageIndex===6,[sx,sy,sw,sh]=drone?[1110,0,120,108]:[780,0,120,112];ctx.drawImage(art.characters,sx,sy,sw,sh,-r*1.35,-r*1.35,r*2.7,r*2.7);ctx.shadowBlur=0;ctx.rotate(-enemy.phase);if(near&&takeEnemyLabel(p.x,p.y+r+17)){ctx.fillStyle=dominates?"#85f7e4":"#ffcfda";ctx.font="bold 9px ui-monospace,monospace";ctx.textAlign="center";ctx.fillText(`${dominates?"EDIBLE":"THREAT"} · ${enemy.label.toUpperCase()}`,0,r+17);}ctx.restore();return;}
   if(enemy.behavior==="rival"){ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();ctx.stroke();for(let i=0;i<3;i++){ctx.rotate(2.1);ctx.beginPath();ctx.ellipse(0,0,r*2.1,r*.38,0,0,Math.PI*2);ctx.stroke();}}
   else {ctx.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3,rr=i%2?r*.65:r;ctx.lineTo(Math.cos(a)*rr,Math.sin(a)*rr);}ctx.closePath();ctx.fill();ctx.stroke();ctx.beginPath();ctx.arc(0,0,r*.28,0,Math.PI*2);ctx.fillStyle="#fff";ctx.fill();}
-  ctx.shadowBlur=0;if(near&&hudClear(p.x,p.y+r+17)){ctx.fillStyle=dominates?"#85f7e4":"#ffcfda";ctx.font="bold 9px ui-monospace,monospace";ctx.textAlign="center";ctx.fillText(`${dominates?"EDIBLE":"THREAT"} · ${enemy.label.toUpperCase()}`,0,r+17);}ctx.restore();}
+  ctx.shadowBlur=0;if(near&&takeEnemyLabel(p.x,p.y+r+17)){ctx.fillStyle=dominates?"#85f7e4":"#ffcfda";ctx.font="bold 9px ui-monospace,monospace";ctx.textAlign="center";ctx.fillText(`${dominates?"EDIBLE":"THREAT"} · ${enemy.label.toUpperCase()}`,0,r+17);}ctx.restore();}
 function drawProjectiles(c){for(const shot of projectiles){const p=screen(shot,c);ctx.fillStyle=shot.color;ctx.shadowColor=shot.color;ctx.shadowBlur=12;ctx.beginPath();ctx.arc(p.x,p.y,shot.radius*c.zoom,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;}}
 function drawAntimatterLasers(c){
   if(stageIndex!==4)return;ctx.save();ctx.lineCap="butt";
@@ -725,7 +737,7 @@ function drawScaleVeil(){
   glow.addColorStop(0,`rgba(215,255,250,${alpha*.96})`);glow.addColorStop(.2,`rgba(76,190,210,${alpha*.88})`);glow.addColorStop(.62,`rgba(3,10,19,${alpha*.98})`);glow.addColorStop(1,`rgba(0,2,7,${alpha})`);
   ctx.fillStyle=glow;ctx.fillRect(0,0,width,height);
 }
-function draw(){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.shadowBlur=0;ctx.clearRect(0,0,width,height);const c=camera();drawBackdrop(stages[stageIndex],c);drawScaleRoutes(c);drawStageMap(c);for(const o of objects)drawObject(o,c);drawCivilians(c);for(const enemy of enemies)drawEnemy(enemy,c);drawProjectiles(c);drawAntimatterLasers(c);drawEffects(c);drawPlayer(c);drawEdgeSignals(c);drawMomentum();drawMapRadar();drawAbilityStatus();if(player.hit>0){ctx.fillStyle=`rgba(255,50,80,${Math.min(.7,player.hit*.18)})`;ctx.fillRect(0,0,width,height);}drawScaleVeil();drawPauseOverlay();}
+function draw(){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.shadowBlur=0;ctx.clearRect(0,0,width,height);const c=camera();enemyLabelSlots=[];objectLabelSlots=[];drawBackdrop(stages[stageIndex],c);drawScaleRoutes(c);drawStageMap(c);for(const o of objects)drawObject(o,c);drawCivilians(c);for(const enemy of enemies)drawEnemy(enemy,c);drawProjectiles(c);drawAntimatterLasers(c);drawEffects(c);drawPlayer(c);drawEdgeSignals(c);drawMomentum();drawMapRadar();drawAbilityStatus();if(player.hit>0){ctx.fillStyle=`rgba(255,50,80,${Math.min(.7,player.hit*.18)})`;ctx.fillRect(0,0,width,height);}drawScaleVeil();drawPauseOverlay();}
 function frame(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;if(running&&!paused)update(dt);draw();requestAnimationFrame(frame);}
 
 function bindTouchControls(){
