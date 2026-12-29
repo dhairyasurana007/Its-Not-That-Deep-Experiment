@@ -2,6 +2,8 @@ const canvas = document.querySelector("#originGame");
 const ctx = canvas.getContext("2d");
 const intro = document.querySelector("#intro");
 const ending = document.querySelector("#ending");
+const defeat = document.querySelector("#defeat");
+const tutorial = document.querySelector("#tutorial");
 const transitionCard = document.querySelector("#transitionCard");
 const levelSelect = document.querySelector("#levelSelect");
 const levelMenuButton = document.querySelector("#levelMenuButton");
@@ -13,6 +15,14 @@ const selectedLevelLocation = document.querySelector("#selectedLevelLocation");
 const selectedLevelName = document.querySelector("#selectedLevelName");
 const selectedLevelObjective = document.querySelector("#selectedLevelObjective");
 const runSummary = document.querySelector("#runSummary");
+const massDelta = document.querySelector("#massDelta");
+const massReadout = document.querySelector(".mass-readout");
+const touchControls = document.querySelector("#touchControls");
+const touchStick = document.querySelector("#touchStick");
+const touchKnob = document.querySelector("#touchKnob");
+const pauseButton = document.querySelector("#pauseButton");
+const levelJump = document.querySelector("#levelJump");
+const toggleLevelJump = document.querySelector("#toggleLevelJump");
 const ui = {
   chapter: document.querySelector("#chapter"), scaleName: document.querySelector("#scaleName"),
   scaleMeasure: document.querySelector("#scaleMeasure"), mass: document.querySelector("#massValue"),
@@ -21,6 +31,9 @@ const ui = {
   ladder: document.querySelector("#scaleLadder"), transitionTitle: document.querySelector("#transitionTitle"),
   transitionCopy: document.querySelector("#transitionCopy"),
 };
+const TUTORIAL_KEY = "intd-origin-tutorial-v1";
+const touchCapable = ("ontouchstart" in window) || navigator.maxTouchPoints > 0;
+if (touchCapable) document.body.classList.add("is-touch");
 
 const stages = [
   { name:"Quantum Foam", measure:"10⁻³⁵ m", location:"ALIEN LABORATORY · CONTAINMENT CORE", objective:"Consume quantum fluctuations", copy:"Vacuum noise becomes structure.", palette:["#020611","#13485a","#79ffe7"], labels:["virtual particle","energy spike","quantum knot"], count:150 },
@@ -30,7 +43,7 @@ const stages = [
   { name:"Apparatus", measure:"10⁻³ m", location:"LAB BENCH · CONTAINMENT DEVICE", objective:"Eat through sensors, conduits, and field emitters", copy:"The microscope loses you. The laboratory cameras find you.", palette:["#071016","#19435b","#9ddfff"], labels:["sensor","coolant bead","circuit shard"], count:108 },
   { name:"Laboratory", measure:"10¹ m", location:"ORBITAL RESEARCH LAB · DECK 19", objective:"Escape the chamber and consume the evacuation deck", copy:"Containment has failed. Personnel are advised to run faster.", palette:["#080b12","#3b2630","#ffb45e"], labels:["lab console","alien scientist","security drone"], count:112 },
   { name:"Space Station", measure:"10³ m", location:"XENITH RESEARCH STATION", objective:"Collapse station modules and reach open space", copy:"Structural integrity is now more of a suggestion.", palette:["#02050b","#122742","#6dbbff"], labels:["habitat module","escape craft","reactor pod"], count:118 },
-  { name:"Planetary", measure:"10⁷ m", location:"XENITH SYSTEM · INNER ORBIT", objective:"Consume moons, fleets, and the laboratory's homeworld", copy:"The station was never your prison. The planet was.", palette:["#01040b","#142862","#85b4ff"], labels:["warship","moon","orbital city"], count:112 },
+  { name:"Planetary", measure:"10⁷ m", location:"XENITH SYSTEM · INNER ORBIT", objective:"Consume moons, fleets, and the homeworld", copy:"The station was never your prison. The planet was.", palette:["#01040b","#142862","#85b4ff"], labels:["warship","moon","orbital city"], count:96 },
   { name:"Stellar", measure:"10¹¹ m", location:"XENITH STAR SYSTEM", objective:"Feed across the system and consume its star", copy:"The local sun finally fits on the menu.", palette:["#070200","#4c1d08","#ffd36a"], labels:["asteroid belt","gas giant","stellar fragment"], count:120 },
   { name:"Galactic", measure:"10²¹ m", location:"MILKY WAY · OUTER SPIRAL ARM", objective:"Outgrow rival singularities and consume the galaxy", copy:"The camera has nowhere left to retreat.", palette:["#020208","#32114f","#f0bcff"], labels:["star cluster","nebula","dwarf galaxy"], count:128 },
 ];
@@ -53,7 +66,14 @@ let objects=[], enemies=[], projectiles=[], effects=[], motes=[], mapRooms=[], s
 let selectedStartStage=0;
 let feedCombo=0,comboTimer=0,bestCombo=0;
 let musicEnabled=true;
-let runStartedAt=0,totalConsumed=0;
+let runStartedAt=0,totalConsumed=0,stageStartedAt=0,massDeltaTimer=0,collapseLock=0;
+let tutorialActive=false,tutorialStep=0,touchMove={x:0,y:0,active:false},touchDashQueued=false;
+const tutorialSteps=[
+  {title:"Move", text:"Use WASD, the arrow keys, or the left stick on a phone to drift."},
+  {title:"Dash", text:"Press Shift, or tap Dash, to surge forward and pull nearby matter in."},
+  {title:"Pulse", text:"Press Space, or tap Pulse, to blast threats and shots away from the horizon."},
+  {title:"Grow", text:"Eat enough mass and the camera pulls back. That scale breach is how the journey continues."},
+];
 const player={x:0,y:0,vx:0,vy:0,mass:1,radius:12,dash:0,pulse:0,angle:0,hit:0};
 const cameraState={x:0,y:0};
 const world={width:2600,height:1800};
@@ -80,17 +100,46 @@ function resize(){ dpr=Math.min(devicePixelRatio||1,2); width=innerWidth; height
 function stageStartMass(index){ return Math.pow(7,index); }
 function stageEndMass(index){ return stageStartMass(index)*7; }
 function visualRadius(){
-  const progress=Math.max(0,Math.min(1,(player.mass-stageStartMass(stageIndex))/(stageEndMass(stageIndex)-stageStartMass(stageIndex))));
-  const eased=1-Math.pow(1-progress,1.65);
-  return 15+eased*Math.min(width,height)*.19;
+  const massProgress=Math.max(0,Math.min(1,(player.mass-stageStartMass(stageIndex))/(stageEndMass(stageIndex)-stageStartMass(stageIndex))));
+  const progress=(stageIndex===5||stageIndex===6)?Math.max(massProgress,mapDestructionProgress()):massProgress;
+  const eased=1-Math.pow(1-progress,1.45);
+  const start=stageIndex===5||stageIndex===6?26:16;
+  return start+eased*Math.min(width,height)*.2;
+}
+function pluralize(count,label){
+  if(count===1)return label;
+  if(/[^aeiou]y$/i.test(label))return `${label.slice(0,-1)}ies`;
+  if(/(s|x|ch|sh)$/i.test(label))return `${label}es`;
+  return `${label}s`;
+}
+function formatMass(value){return value<1000?value.toFixed(2):value.toExponential(2);}
+function noteMassChange(delta,reason){
+  if(!delta)return;
+  massDelta.hidden=false;
+  massDelta.textContent=`${delta>0?"+":""}${formatMass(delta)}${reason?` · ${reason}`:""}`;
+  massDelta.classList.toggle("is-gain",delta>0);
+  massReadout.classList.toggle("is-hit",delta<0);
+  massDeltaTimer=1.6;
+}
+function loseMass(amount,reason){
+  const before=player.mass;
+  player.mass=Math.max(stageStartMass(stageIndex)*.18,player.mass-amount);
+  noteMassChange(player.mass-before,reason);
+  if(player.mass<=stageStartMass(stageIndex)*.38)collapsePlayer(reason);
+}
+function collapsePlayer(reason){
+  if(collapseLock>0||!running)return;
+  collapseLock=1;running=false;paused=false;keys.clear();
+  document.querySelector("#defeatCopy").textContent=`${reason||"Mass collapse"}. The horizon fell below a stable mass.`;
+  defeat.hidden=false;touchControls.hidden=true;
 }
 function stageProgress(){
   if(stageIndex===5||stageIndex===6)return Math.max(0,Math.min(1,mapDestructionProgress()));
   return Math.max(0,Math.min(1,(player.mass-stageStartMass(stageIndex))/(stageEndMass(stageIndex)-stageStartMass(stageIndex))));
 }
 function feed(mass,color,x,y,r){
-  feedCombo=comboTimer>0?feedCombo+1:1;bestCombo=Math.max(bestCombo,feedCombo);comboTimer=1.35;totalConsumed++;
-  const multiplier=Math.min(2.5,1+(feedCombo-1)*.045);player.mass+=mass*multiplier;cameraKick=Math.min(1,cameraKick+.07+Math.min(.18,feedCombo*.004));
+  feedCombo=comboTimer>0?feedCombo+1:1;bestCombo=Math.max(bestCombo,feedCombo);comboTimer=1.15;totalConsumed++;
+  const multiplier=Math.min(1.65,1+(feedCombo-1)*.022);const gained=mass*multiplier;player.mass+=gained;cameraKick=Math.min(1,cameraKick+.07+Math.min(.18,feedCombo*.004));
   effects.push({x,y,color,life:.55,max:.55,r});
 }
 
@@ -105,9 +154,9 @@ function renderLevelSelect(){
 }
 function addStructure(x,y,w,h,label,color,massScale=.16){structures.push({x,y,w,h,label,color,mass:stageStartMass(stageIndex)*massScale,radius:Math.hypot(w,h)*.42});}
 function addRoom(x,y,w,h,label,color){
-  const tiles=[];const cols=Math.ceil(w/72),rows=Math.ceil(h/72);
-  for(let row=0;row<rows;row++)for(let col=0;col<cols;col++)tiles.push({x:x+col*w/cols,y:y+row*h/rows,w:w/cols,h:h/rows});
-  mapRooms.push({x,y,w,h,label,color,tiles,integrity:1,destroyed:false});
+  const tiles=[];const tileSize=stageIndex===6?210:190;const cols=Math.max(2,Math.ceil(w/tileSize)),rows=Math.max(2,Math.ceil(h/tileSize));
+  for(let row=0;row<rows;row++)for(let col=0;col<cols;col++)tiles.push({x:x+col*w/cols,y:y+row*h/rows,w:w/cols,h:h/rows,kind:label});
+  mapRooms.push({x,y,w,h,label,color,tiles,initialTiles:tiles.length,integrity:1,destroyed:false});
 }
 function buildApparatusLasers(){
   antimatterLasers=[];
@@ -145,9 +194,9 @@ function buildLaboratoryMap(){
   addRoom(3690,2440,1280,700,"FABRICATION & CARGO","#2d3024");
   mapRooms.forEach((room,index)=>wallRoom(room,index===0?["l1","r1","t1","t2","b1","b2"]:[index%2?"l1":"r1","b1"]));
   const core=mapRooms[0],cx=core.x+core.w/2,cy=core.y+core.h/2;
-  for(let i=0;i<16;i++){const a=i/16*Math.PI*2,x=cx+Math.cos(a)*575,y=cy+Math.sin(a)*430;addStructure(x,y,86,62,"antimatter interceptor",i%2?"#ff52df":"#66e8ff",.11);}
-  for(let i=0;i<64;i++){const room=mapRooms[1+i%(mapRooms.length-1)];const x=room.x+90+seeded(i,74)*(room.w-180),y=room.y+90+seeded(i,75)*(room.h-180);addStructure(x,y,42+seeded(i,76)*82,30+seeded(i,77)*56,i%7===0?"containment pod":i%4===0?"lab console":"equipment",i%7===0?"#80f7e5":"#ffb45e",.08);}
-  addRoomMatter(mapRooms[1],24,"specimen culture",.055,7,141);addRoomMatter(mapRooms[4],30,"bio sample",.045,6,151);addRoomMatter(mapRooms[5],14,"reactor condensate",.13,13,161);addRoomMatter(mapRooms[8],18,"fabrication stock",.09,11,171);
+  for(let i=0;i<12;i++){const a=i/12*Math.PI*2,x=cx+Math.cos(a)*575,y=cy+Math.sin(a)*430;addStructure(x,y,86,62,"antimatter interceptor",i%2?"#ff52df":"#66e8ff",.14);}
+  for(let i=0;i<48;i++){const room=mapRooms[1+i%(mapRooms.length-1)];const x=room.x+90+seeded(i,74)*(room.w-180),y=room.y+90+seeded(i,75)*(room.h-180);addStructure(x,y,42+seeded(i,76)*82,30+seeded(i,77)*56,i%7===0?"containment pod":i%4===0?"lab console":"equipment",i%7===0?"#80f7e5":"#ffb45e",.12);}
+  addRoomMatter(mapRooms[0],26,"containment debris",.09,8,131);addRoomMatter(mapRooms[1],24,"specimen culture",.055,7,141);addRoomMatter(mapRooms[4],30,"bio sample",.045,6,151);addRoomMatter(mapRooms[5],14,"reactor condensate",.13,13,161);addRoomMatter(mapRooms[8],18,"fabrication stock",.09,11,171);
   addCivilians(76,"alien scientist","#80f7b1");player.x=cx;player.y=cy;
 }
 function buildStationMap(){
@@ -159,16 +208,31 @@ function buildStationMap(){
   modules.forEach(m=>addRoom(...m));mapRooms.forEach((room,index)=>wallRoom(room,index===0?["l1","r1","t1","t2","b1","b2"]:[index%2?"r1":"l1","b1"]));
   const corridors=[[1750,610,470,110],[3980,610,470,110],[1730,1870,770,120],[3700,1870,750,120],[1750,3250,530,110],[3920,3250,550,110],[3000,1020,120,430],[3000,2350,120,510]];
   corridors.forEach(([x,y,w,h],i)=>{addRoom(x,y,w,h,"TRANSIT TUBE","#102b3b");addStructure(x+w/2,y-14,w,22,"hull conduit","#6bb7d8",.1);addStructure(x+w/2,y+h+14,w,22,"hull conduit","#6bb7d8",.1);});
-  for(let i=0;i<82;i++){const room=mapRooms[i%9];const x=room.x+85+seeded(i,80)*(room.w-170),y=room.y+75+seeded(i,81)*(room.h-150);addStructure(x,y,52+seeded(i,82)*105,34+seeded(i,83)*68,i%7===0?"escape craft":i%5===0?"reactor pod":"station module",i%7===0?"#ffcf72":"#68bfff",.09);}
-  addRoomMatter(mapRooms[1],28,"habitat cluster",.05,7,181);addRoomMatter(mapRooms[4],22,"cargo pallet",.11,13,191);addRoomMatter(mapRooms[5],18,"escape craft",.09,12,201);addRoomMatter(mapRooms[6],20,"fabrication assembly",.1,12,211);addRoomMatter(mapRooms[7],16,"reactor core",.16,15,221);addRoomMatter(mapRooms[8],20,"escape pod",.085,11,231);
-  addCivilians(96,"station crew","#83d6ff");player.x=world.width/2;player.y=world.height/2;
+  for(let i=0;i<54;i++){const room=mapRooms[i%9];const x=room.x+85+seeded(i,80)*(room.w-170),y=room.y+75+seeded(i,81)*(room.h-150);addStructure(x,y,58+seeded(i,82)*78,36+seeded(i,83)*48,i%7===0?"escape craft":i%5===0?"reactor pod":i%3===0?"habitat pod":"station module",i%7===0?"#ffcf72":"#68bfff",.13);}
+  addRoomMatter(mapRooms[0],24,"command debris",.09,8,171);addRoomMatter(mapRooms[1],22,"habitat cluster",.07,8,181);addRoomMatter(mapRooms[4],16,"cargo pallet",.12,13,191);addRoomMatter(mapRooms[5],14,"escape craft",.11,13,201);addRoomMatter(mapRooms[6],16,"fabrication assembly",.12,12,211);addRoomMatter(mapRooms[7],12,"reactor core",.18,16,221);addRoomMatter(mapRooms[8],14,"escape pod",.1,12,231);
+  addCivilians(64,"station crew","#83d6ff");player.x=world.width/2;player.y=world.height/2;
 }
-function buildStageMap(){mapRooms=[];structures=[];civilians=[];damageMarks=[];antimatterLasers=[];world.width=2600;world.height=1800;if(stageIndex===4)buildApparatusLasers();if(stageIndex===5)buildLaboratoryMap();if(stageIndex===6)buildStationMap();mapTotalTargets=objects.length+enemies.length+structures.length+civilians.length+((stageIndex===5||stageIndex===6)?mapRooms.reduce((sum,room)=>sum+room.tiles.length,0):0);}
+function buildSpaceStage(){
+  world.width=stageIndex===9?4200:stageIndex===8?3600:3200;
+  world.height=stageIndex===9?2800:stageIndex===8?2400:2200;
+  const cx=world.width/2, cy=world.height/2;
+  if(stageIndex===7){
+    objects.push({x:cx+420,y:cy-180,vx:8,vy:4,mass:stageStartMass(7)*.42,radius:54,label:"homeworld",hue:.4,phase:0,body:"planet"});
+    for(let i=0;i<5;i++){const a=i/5*Math.PI*2;objects.push({x:cx+Math.cos(a)*620,y:cy+Math.sin(a)*420,vx:Math.cos(a)*10,vy:Math.sin(a)*8,mass:stageStartMass(7)*.16,radius:22+i*2,label:"moon",hue:seeded(i,301),phase:a,body:"moon"});}
+  } else if(stageIndex===8){
+    objects.push({x:cx+520,y:cy-240,vx:4,vy:2,mass:stageStartMass(8)*.55,radius:78,label:"star",hue:.2,phase:0,body:"star"});
+    for(let i=0;i<4;i++){const a=i/4*Math.PI*2+.4;objects.push({x:cx+Math.cos(a)*700,y:cy+Math.sin(a)*460,vx:6,vy:-4,mass:stageStartMass(8)*.18,radius:34,label:"gas giant",hue:seeded(i,302),phase:a,body:"giant"});}
+  } else {
+    objects.push({x:cx,y:cy,vx:0,vy:0,mass:stageStartMass(9)*.7,radius:96,label:"galactic core",hue:.7,phase:0,body:"core"});
+    for(let i=0;i<6;i++){const a=i/6*Math.PI*2;objects.push({x:cx+Math.cos(a)*780,y:cy+Math.sin(a)*420,vx:5,vy:3,mass:stageStartMass(9)*.12,radius:28,label:"dwarf galaxy",hue:seeded(i,303),phase:a,body:"galaxy"});}
+  }
+}
+function buildStageMap(){mapRooms=[];structures=[];civilians=[];damageMarks=[];antimatterLasers=[];world.width=stageIndex>=7?(stageIndex===9?4200:stageIndex===8?3600:3200):2600;world.height=stageIndex>=7?(stageIndex===9?2800:stageIndex===8?2400:2200):1800;if(stageIndex===4)buildApparatusLasers();if(stageIndex===5)buildLaboratoryMap();if(stageIndex===6)buildStationMap();if(stageIndex>=7)buildSpaceStage();mapTotalTargets=objects.length+enemies.length+structures.length+civilians.length+((stageIndex===5||stageIndex===6)?mapRooms.reduce((sum,room)=>sum+room.tiles.length,0):0);}
 function makeObjects(){
   const s=stages[stageIndex]; objects=[]; enemies=[]; projectiles=[]; effects=[]; motes=[];mapRooms=[];structures=[];civilians=[];damageMarks=[];
-  world.width=stageIndex===5?5200:stageIndex===6?6200:2600;world.height=stageIndex===5?3400:stageIndex===6?4000:1800;
+  world.width=stageIndex===5?5200:stageIndex===6?6200:stageIndex>=7?(stageIndex===9?4200:stageIndex===8?3600:3200):2600;world.height=stageIndex===5?3400:stageIndex===6?4000:stageIndex>=7?(stageIndex===9?2800:stageIndex===8?2400:2200):1800;
   for(let i=0;i<s.count;i++){
-    const edibleMass=stageStartMass(stageIndex)*(0.075+seeded(i,2)*0.215);
+    const edibleMass=stageStartMass(stageIndex)*(0.04+seeded(i,2)*0.07);
     objects.push({x:90+seeded(i,3)*(world.width-180),y:90+seeded(i,4)*(world.height-180),vx:(seeded(i,5)-.5)*18,vy:(seeded(i,6)-.5)*18,mass:edibleMass,radius:5+seeded(i,7)*16,label:s.labels[i%s.labels.length],hue:seeded(i,8),phase:seeded(i,9)*Math.PI*2});
   }
   const foe=opposition[stageIndex];
@@ -186,7 +250,7 @@ function makeObjects(){
   }
   for(let i=0;i<180;i++) motes.push({x:seeded(i,10)*world.width,y:seeded(i,11)*world.height,r:.4+seeded(i,12)*1.8,a:.12+seeded(i,13)*.65});
   buildStageMap();
-  if(stageIndex===5){const cx=mapRooms[0].x+mapRooms[0].w/2,cy=mapRooms[0].y+mapRooms[0].h/2;enemies.forEach((enemy,i)=>{if(i<10){const a=i/10*Math.PI*2;enemy.x=cx+Math.cos(a)*485;enemy.y=cy+Math.sin(a)*365;enemy.label="antimatter sentry";enemy.behavior="turret";enemy.speed=55;}else{enemy.x=mapRooms[3].x+120+seeded(i,101)*(mapRooms[3].w-240);enemy.y=mapRooms[3].y+120+seeded(i,102)*(mapRooms[3].h-240);enemy.label="security guard";}});}
+  if(stageIndex===5){const cx=mapRooms[0].x+mapRooms[0].w/2,cy=mapRooms[0].y+mapRooms[0].h/2;enemies.forEach((enemy,i)=>{if(i<10){const a=i/10*Math.PI*2;enemy.x=cx+Math.cos(a)*485;enemy.y=cy+Math.sin(a)*365;enemy.label="antimatter sentry";enemy.behavior="turret";enemy.speed=55;enemy.fire=2.4;}else{enemy.x=mapRooms[3].x+120+seeded(i,101)*(mapRooms[3].w-240);enemy.y=mapRooms[3].y+120+seeded(i,102)*(mapRooms[3].h-240);enemy.label="security guard";}});}
 }
 function mapRemainingTargets(){return objects.length+enemies.length+structures.length+civilians.length+((stageIndex===5||stageIndex===6)?mapRooms.reduce((sum,room)=>sum+room.tiles.length,0):0);}
 function mapDestructionProgress(){return mapTotalTargets?1-mapRemainingTargets()/mapTotalTargets:0;}
@@ -195,33 +259,34 @@ function updateUi(){
   ui.chapter.textContent=`CONTAINMENT SCALE ${String(stageIndex+1).padStart(2,"0")}`; ui.scaleName.textContent=s.name;
   ui.scaleMeasure.textContent=`Event horizon: ${s.measure}`; ui.mass.textContent=player.mass<1000?player.mass.toFixed(2):player.mass.toExponential(2);
   ui.growth.style.width=`${Math.min(100,(player.mass-start)/(end-start)*100)}%`; ui.location.textContent=s.location; ui.objective.textContent=s.objective;
-  if(stageIndex===5||stageIndex===6){const progress=mapDestructionProgress(),destroyed=Math.floor(progress*100);if(stageIndex===5)ui.objective.textContent=progress<.12?"Escape the antimatter interceptor ring":progress<.34?"Breach security and enter the research wings":progress<.58?"Consume the laboratory's power and specimen systems":"Reach the evacuation deck and collapse the laboratory";else ui.objective.textContent=progress<.18?"Break out of central command":progress<.42?"Choose a route through habitation, cargo, or the hangars":progress<.62?"Consume the reactor network and disable evacuation":"Collapse the remaining station and reach open space";ui.hint.textContent=`MAP DESTRUCTION ${destroyed}% · ${civilians.length} civilians fleeing · ${enemies.length} defenders active${feedCombo>1?` · ${feedCombo}× feed chain`:""}`;ui.growth.style.width=`${destroyed}%`;}
-  else {const progress=Math.floor(stageProgress()*100);ui.hint.textContent=`${progress}% TO SCALE BREACH · ${enemies.length} ${opposition[stageIndex].label}${enemies.length===1?"":"s"} active${feedCombo>1?` · ${feedCombo}× feed chain`:""}`;}
+  const threat=`${enemies.length} ${pluralize(enemies.length,opposition[stageIndex].label)} active`;
+  if(stageIndex===5||stageIndex===6){const progress=mapDestructionProgress(),destroyed=Math.floor(progress*100);if(stageIndex===5)ui.objective.textContent=progress<.12?"Escape the antimatter interceptor ring":progress<.34?"Breach security and enter the research wings":progress<.58?"Consume the laboratory power and specimen systems":"Reach the evacuation deck and collapse the laboratory";else ui.objective.textContent=progress<.18?"Break out of central command":progress<.42?"Choose a route through habitation, cargo, or the hangars":progress<.62?"Consume the reactor network and disable evacuation":"Collapse the remaining station and reach open space";ui.hint.textContent=`MAP DESTRUCTION ${destroyed}% · ${civilians.length} civilians fleeing · ${enemies.length} defenders active${feedCombo>1?` · ${feedCombo}× feed chain`:""}${player.mass<start*.7?" · MASS CRITICAL":""}`;}
+  else {const progress=Math.floor(stageProgress()*100);ui.hint.textContent=`${progress}% TO SCALE BREACH · ${threat}${feedCombo>1?` · ${feedCombo}× feed chain`:""}${player.mass<start*.7?" · MASS CRITICAL":""}`;}
+  if(massDeltaTimer<=0){massDelta.hidden=true;massReadout.classList.remove("is-hit");}
 }
-function reset(){ stageIndex=selectedStartStage; elapsed=0; transitionTimer=0;scaleVeilTimer=0;stageTransition=false;paused=false;feedCombo=0;comboTimer=0;bestCombo=0;player.x=world.width/2;player.y=world.height/2;player.vx=0;player.vy=0;player.mass=stageStartMass(stageIndex);player.radius=12;player.hit=0;player.pulse=0;buildLadder();makeObjects();cameraState.x=player.x;cameraState.y=player.y;updateUi();ending.hidden=true; }
-function launchCorePlanetaryMode(){
-  sessionStorage.setItem("originPlanetaryHandoff","1");
-  const veil=document.createElement("div");veil.className="planetary-handoff";veil.innerHTML="<div class=\"handoff-station\"></div><div class=\"handoff-planet\"></div><strong>OPEN SPACE</strong><span>The station falls behind you.</span>";document.body.appendChild(veil);
-  requestAnimationFrame(()=>veil.classList.add("is-active"));setTimeout(()=>{window.location.href="core.html?launch=origin-planetary";},1250);
-}
+function reset(){ stageIndex=selectedStartStage; elapsed=0; transitionTimer=0;scaleVeilTimer=0;stageTransition=false;paused=false;feedCombo=0;comboTimer=0;bestCombo=0;collapseLock=0;player.x=world.width/2;player.y=world.height/2;player.vx=0;player.vy=0;player.mass=stageStartMass(stageIndex);player.radius=12;player.hit=1.8;player.pulse=0;player.dash=0;buildLadder();makeObjects();cameraState.x=player.x;cameraState.y=player.y;updateUi();ending.hidden=true;defeat.hidden=true;stageStartedAt=performance.now(); }
 function syncOriginMusic(){originMusic.volume=.42;originMusic.muted=!musicEnabled;originAudioButton.textContent=musicEnabled?"Music On":"Music Off";originAudioButton.setAttribute("aria-pressed",String(musicEnabled));if(musicEnabled)originMusic.play().catch(()=>{});}
+function setTouchVisible(visible){touchControls.hidden=!(touchCapable&&visible);if(pauseButton)pauseButton.hidden=!(touchCapable&&visible);}
 function begin(){
-  if(selectedStartStage===7){launchCorePlanetaryMode();return;}
-  reset();intro.hidden=true;running=true;last=performance.now();runStartedAt=performance.now();totalConsumed=0;if(musicEnabled)originMusic.play().catch(()=>{});
+  reset();intro.hidden=true;running=true;last=performance.now();runStartedAt=performance.now();totalConsumed=0;setTouchVisible(true);if(musicEnabled)originMusic.play().catch(()=>{});
+  if(!localStorage.getItem(TUTORIAL_KEY))startTutorial();
 }
-function showLevelMenu(){running=false;keys.clear();selectedStartStage=stageIndex;renderLevelSelect();ending.hidden=true;intro.hidden=false;}
+function showLevelMenu(){running=false;keys.clear();selectedStartStage=stageIndex;renderLevelSelect();ending.hidden=true;defeat.hidden=true;tutorial.hidden=true;tutorialActive=false;intro.hidden=false;setTouchVisible(false);}
+function startTutorial(){tutorialActive=true;tutorialStep=0;paused=true;renderTutorial();}
+function renderTutorial(){const step=tutorialSteps[tutorialStep];document.querySelector("#tutorialTitle").textContent=step.title;document.querySelector("#tutorialText").textContent=step.text;tutorial.hidden=false;}
+function advanceTutorial(){tutorialStep++;if(tutorialStep>=tutorialSteps.length){finishTutorial();return;}renderTutorial();}
+function finishTutorial(){tutorialActive=false;tutorial.hidden=true;paused=false;localStorage.setItem(TUTORIAL_KEY,"1");}
 
 function beginBreach(){
   if(stageTransition)return;
-  if(stageIndex>=stages.length-1){running=false;const seconds=Math.max(1,Math.round((performance.now()-runStartedAt)/1000)),minutes=Math.floor(seconds/60),remainder=String(seconds%60).padStart(2,"0");runSummary.textContent=`RUN ${minutes}:${remainder} · ${totalConsumed} CONSUMED · BEST CHAIN ${bestCombo}× · FINAL MASS ${player.mass.toExponential(2)}`;ending.hidden=false;return;}
+  if(stageIndex>=stages.length-1){running=false;setTouchVisible(false);const seconds=Math.max(1,Math.round((performance.now()-runStartedAt)/1000)),minutes=Math.floor(seconds/60),remainder=String(seconds%60).padStart(2,"0");runSummary.textContent=`RUN ${minutes}:${remainder} · ${totalConsumed} CONSUMED · BEST CHAIN ${bestCombo}× · FINAL MASS ${player.mass.toExponential(2)}`;ending.hidden=false;return;}
   stageTransition=true;transitionTimer=2.35;
   ui.transitionTitle.textContent=`${stages[stageIndex].name} limit reached`;ui.transitionCopy.textContent="The horizon fills the frame. Pulling back to the next order of scale…";
   transitionCard.hidden=false;transitionCard.style.animation="none";void transitionCard.offsetWidth;transitionCard.style.animation="breach 2.35s both";
 }
 function completeBreach(){
-  if(stageIndex===6){launchCorePlanetaryMode();return;}
-  stageIndex++; player.mass=stageStartMass(stageIndex); player.vx*=.25;player.vy*=.25; cameraKick=0;
-  makeObjects();if(stageIndex===7){player.x=world.width/2;player.y=world.height/2;}buildLadder();updateUi();scaleVeilTimer=.72;stageTransition=false;
+  stageIndex++; player.mass=stageStartMass(stageIndex); player.vx*=.25;player.vy*=.25; cameraKick=0; feedCombo=0; comboTimer=0; collapseLock=0; player.hit=1.6;
+  makeObjects();player.x=world.width/2;player.y=world.height/2;buildLadder();updateUi();scaleVeilTimer=.72;stageTransition=false;stageStartedAt=performance.now();
   ui.transitionTitle.textContent=stages[stageIndex].name;ui.transitionCopy.textContent=stages[stageIndex].copy;
   transitionCard.style.animation="none";void transitionCard.offsetWidth;transitionCard.style.animation="breach .72s both";
 }
@@ -231,27 +296,31 @@ function updateStageMap(dt){
     alien.phase+=dt*8;
     const dx=alien.x-player.x,dy=alien.y-player.y,dist=Math.max(1,Math.hypot(dx,dy));
     const panic=dist<850;
-    if(panic){alien.vx+=dx/dist*680*dt;alien.vy+=dy/dist*680*dt;alien.bubbleTimer-=dt;if(alien.bubbleTimer<=0){alien.bubbleLife=2.1;alien.bubbleTimer=5.5+seeded(index+Math.floor(elapsed),91)*5;}}
+    if(panic){alien.vx+=dx/dist*(player.radius>70?280:620)*dt;alien.vy+=dy/dist*(player.radius>70?280:620)*dt;alien.bubbleTimer-=dt;if(alien.bubbleTimer<=0){alien.bubbleLife=2.1;alien.bubbleTimer=5.5+seeded(index+Math.floor(elapsed),91)*5;}}
     else {alien.vx+=Math.cos(alien.phase+index)*32*dt;alien.vy+=Math.sin(alien.phase*.7+index)*32*dt;}
     alien.bubbleLife=Math.max(0,alien.bubbleLife-dt);
     const cap=panic?290:85,speed=Math.hypot(alien.vx,alien.vy)||1;if(speed>cap){alien.vx=alien.vx/speed*cap;alien.vy=alien.vy/speed*cap;}
     const drag=Math.pow(.91,dt*60);alien.vx*=drag;alien.vy*=drag;alien.x=Math.max(35,Math.min(world.width-35,alien.x+alien.vx*dt));alien.y=Math.max(35,Math.min(world.height-35,alien.y+alien.vy*dt));
-    if(dist<player.radius+alien.radius&&player.radius*1.64>alien.radius*2.9){feed(alien.mass,alien.color,alien.x,alien.y,alien.radius*2);return false;}return true;
+    if(dist<player.radius+alien.radius&&player.radius*1.35>alien.radius*1.7){feed(alien.mass,alien.color,alien.x,alien.y,alien.radius*2);return false;}return true;
   });
   structures=structures.filter(part=>{
     const nearestX=Math.max(part.x-part.w/2,Math.min(player.x,part.x+part.w/2));
     const nearestY=Math.max(part.y-part.h/2,Math.min(player.y,part.y+part.h/2));
     const dx=player.x-nearestX,dy=player.y-nearestY,dist=Math.hypot(dx,dy);
     if(dist>=player.radius)return true;
-    if(player.radius*1.64>Math.max(part.w,part.h)*((part.label==="bulkhead"||part.label==="hull conduit")?1:part.label.includes("interceptor")?1.85:1.35)){feed(part.mass*.28,part.color,part.x,part.y,part.radius);damageMarks.push({x:part.x,y:part.y,r:Math.min(90,18+part.radius*.35),angle:seeded(damageMarks.length,94)*6.28,color:part.color});return false;}
+    const edibleSpan=(part.label==="bulkhead"||part.label==="hull conduit")?Math.min(part.w,part.h):Math.max(part.w,part.h);
+    if(player.radius*1.7>edibleSpan*((part.label==="bulkhead"||part.label==="hull conduit")?.9:part.label.includes("interceptor")?.95:.78)){feed(part.mass*.55,part.color,part.x,part.y,part.radius);damageMarks.push({x:part.x,y:part.y,r:Math.min(90,18+part.radius*.35),angle:seeded(damageMarks.length,94)*6.28,color:part.color});return false;}
     const safe=Math.max(1,dist),push=player.radius-dist+4;player.x+=dx/safe*push;player.y+=dy/safe*push;player.vx*=.35;player.vy*=.35;return true;
   });
   for(const room of mapRooms){
     room.tiles=room.tiles.filter(tile=>{
       const cx=tile.x+tile.w/2,cy=tile.y+tile.h/2;
-      if(player.radius*1.64<=Math.max(tile.w,tile.h)||Math.hypot(cx-player.x,cy-player.y)>player.radius*.82)return true;
-      feed(stageStartMass(stageIndex)*.004,room.color,cx,cy,Math.max(tile.w,tile.h)*.5);return false;
+      const nearestX=Math.max(tile.x,Math.min(player.x,tile.x+tile.w)),nearestY=Math.max(tile.y,Math.min(player.y,tile.y+tile.h));
+      const reach=player.radius*2.05+Math.min(tile.w,tile.h)*.18;
+      if(player.radius<20||(Math.hypot(player.x-cx,player.y-cy)>reach&&Math.hypot(player.x-nearestX,player.y-nearestY)>player.radius*1.35))return true;
+      feed(stageStartMass(stageIndex)*.012,room.color,cx,cy,Math.max(tile.w,tile.h)*.5);return false;
     });
+    if(room.tiles.length&&room.tiles.length<=Math.max(2,Math.floor(room.initialTiles*.4))){for(const tile of room.tiles)feed(stageStartMass(stageIndex)*.008,room.color,tile.x+tile.w/2,tile.y+tile.h/2,Math.max(tile.w,tile.h)*.4);room.tiles=[];}
     room.destroyed=room.tiles.length===0;
   }
 }
@@ -264,20 +333,24 @@ function updateAntimatterLasers(dt){
   for(const laser of antimatterLasers){laser.timer-=dt;if(laser.state==="idle"&&laser.timer<=0){laser.state="warning";laser.timer=2;}else if(laser.state==="warning"&&laser.timer<=0){laser.state="firing";laser.timer=.48;}else if(laser.state==="firing"){const nx=-Math.sin(laser.angle),ny=Math.cos(laser.angle),distance=Math.abs((player.x-laser.x)*nx+(player.y-laser.y)*ny),along=(player.x-laser.x)*Math.cos(laser.angle)+(player.y-laser.y)*Math.sin(laser.angle);if(distance<laser.width*.5+player.radius*.72&&along>-player.radius&&along<laser.length+player.radius)killPlayerWithAntimatter();if(laser.timer<=0){laser.state="idle";laser.timer=laser.cycle;}}}
 }
 function stageReadyForBreach(){
-  if(stageIndex===5)return mapDestructionProgress()>=.68&&player.mass>=stageStartMass(stageIndex)*1.9;
-  if(stageIndex===6)return mapDestructionProgress()>=.98&&player.mass>=stageStartMass(stageIndex)*1.9;
+  if(performance.now()-stageStartedAt<4200)return false;
+  if(stageIndex===5)return mapDestructionProgress()>=.36&&player.mass>=stageStartMass(stageIndex)*1.15;
+  if(stageIndex===6)return mapDestructionProgress()>=.38&&player.mass>=stageStartMass(stageIndex)*1.15;
   return player.mass>=stageEndMass(stageIndex);
 }
 
 function update(dt){
   elapsed+=dt;
   comboTimer=Math.max(0,comboTimer-dt);if(comboTimer===0)feedCombo=0;
+  massDeltaTimer=Math.max(0,massDeltaTimer-dt);collapseLock=Math.max(0,collapseLock-dt);
   player.pulse=Math.max(0,player.pulse-dt);
   if(stageTransition){transitionTimer=Math.max(0,transitionTimer-dt);if(transitionTimer===0)completeBreach();}
   scaleVeilTimer=Math.max(0,scaleVeilTimer-dt);if(scaleVeilTimer===0&&!stageTransition)transitionCard.hidden=true;
   let dx=(keys.has("d")||keys.has("arrowright")?1:0)-(keys.has("a")||keys.has("arrowleft")?1:0);
-  let dy=(keys.has("s")||keys.has("arrowdown")?1:0)-(keys.has("w")||keys.has("arrowup")?1:0); const len=Math.hypot(dx,dy)||1;dx/=len;dy/=len;
-  player.dash=Math.max(0,player.dash-dt); const boosting=(keys.has("shift")&&player.dash<=0); if(boosting)player.dash=.48;
+  let dy=(keys.has("s")||keys.has("arrowdown")?1:0)-(keys.has("w")||keys.has("arrowup")?1:0);
+  if(touchMove.active){dx+=touchMove.x;dy+=touchMove.y;}
+  const len=Math.hypot(dx,dy)||1;dx/=len;dy/=len;
+  player.dash=Math.max(0,player.dash-dt); const boosting=((keys.has("shift")||touchDashQueued)&&player.dash<=0); if(boosting)player.dash=.48; touchDashQueued=false;
   const thrust=boosting?2150:1120, drag=Math.pow(.89,dt*60);player.vx=(player.vx+dx*thrust*dt)*drag;player.vy=(player.vy+dy*thrust*dt)*drag;
   const cap=boosting?880:520,speed=Math.hypot(player.vx,player.vy);if(speed>cap){player.vx=player.vx/speed*cap;player.vy=player.vy/speed*cap;}
   player.x=Math.max(25,Math.min(world.width-25,player.x+player.vx*dt));player.y=Math.max(25,Math.min(world.height-25,player.y+player.vy*dt));player.angle+=dt*(1.5+speed/500);player.radius=visualRadius();
@@ -285,17 +358,17 @@ function update(dt){
   player.hit=Math.max(0,player.hit-dt);
   for(const o of objects){
     const ox=player.x-o.x,oy=player.y-o.y,od=Math.max(1,Math.hypot(ox,oy));
-    const dashVacuum=player.dash>0?1.65:1,captureRange=(250+player.radius*1.8)*dashVacuum;
-    if(od<captureRange){const pull=(1-od/captureRange)*(210+player.radius*2.4)*dashVacuum;o.vx+=ox/od*pull*dt;o.vy+=oy/od*pull*dt;}
+    const dashVacuum=player.dash>0?1.4:1,captureRange=(190+player.radius*1.55)*dashVacuum;
+    if(od<captureRange){const pull=(1-od/captureRange)*(170+player.radius*2.1)*dashVacuum;o.vx+=ox/od*pull*dt;o.vy+=oy/od*pull*dt;}
     o.x+=o.vx*dt;o.y+=o.vy*dt;o.phase+=dt;if(o.x<20||o.x>world.width-20)o.vx*=-1;if(o.y<20||o.y>world.height-20)o.vy*=-1;
   }
-  objects=objects.filter(o=>{if(Math.hypot(o.x-player.x,o.y-player.y)<player.radius+o.radius&&(!(stageIndex===5||stageIndex===6)||player.radius*1.64>o.radius*(stageIndex===6?3.1:2.8))){feed(o.mass,stages[stageIndex].palette[2],o.x,o.y,o.radius);return false;}return true;});
+  objects=objects.filter(o=>{if(Math.hypot(o.x-player.x,o.y-player.y)<player.radius+o.radius&&(!(stageIndex===5||stageIndex===6)||player.radius*1.45>o.radius*1.7)){feed(o.mass,stages[stageIndex].palette[2],o.x,o.y,o.radius);return false;}return true;});
   updateAntimatterLasers(dt);
   updateStageMap(dt);
   enemies=enemies.filter((enemy,index)=>{
     enemy.contact=Math.max(0,enemy.contact-dt);enemy.phase+=dt*2;
     const ex=player.x-enemy.x,ey=player.y-enemy.y,dist=Math.max(1,Math.hypot(ex,ey));
-    const playerDominates=((stageIndex===5||stageIndex===6)?player.radius*1.64>enemy.radius*2.7:player.mass>enemy.mass*1.18);
+    const playerDominates=((stageIndex===5||stageIndex===6)?player.radius*1.4>enemy.radius*1.8:player.mass>enemy.mass*1.18);
     let drive=playerDominates?-1:1;
     if(enemy.behavior==="orbit") drive=playerDominates?-1:.52;
     if(enemy.behavior==="turret") drive=dist>520?.35:dist<330?-.5:0;
@@ -310,13 +383,13 @@ function update(dt){
     if(enemy.fire){enemy.fireTimer-=dt;if(enemy.fireTimer<=0&&dist<820){enemy.fireTimer=enemy.fire;const lead=dist/390;const tx=player.x+player.vx*lead*.35-enemy.x,ty=player.y+player.vy*lead*.35-enemy.y,tl=Math.hypot(tx,ty)||1;projectiles.push({x:enemy.x,y:enemy.y,vx:tx/tl*390,vy:ty/tl*390,radius:4,color:enemy.color,life:3});}}
     if(dist<player.radius+enemy.radius){
       if(playerDominates){feed(enemy.mass*.48,enemy.color,enemy.x,enemy.y,enemy.radius*2);cameraKick=1;return false;}
-      if(enemy.contact<=0&&player.hit<=0){const loss=Math.min(player.mass-stageStartMass(stageIndex)*.72,stageStartMass(stageIndex)*.16);player.mass=Math.max(stageStartMass(stageIndex)*.72,player.mass-Math.max(0,loss));player.vx-=ex/dist*520;player.vy-=ey/dist*520;enemy.vx+=ex/dist*260;enemy.vy+=ey/dist*260;player.hit=.55;enemy.contact=.8;cameraKick=.8;}
+      if(enemy.contact<=0&&player.hit<=0){loseMass(stageStartMass(stageIndex)*.055,`${enemy.label} hit`);player.vx-=ex/dist*520;player.vy-=ey/dist*520;enemy.vx+=ex/dist*260;enemy.vy+=ey/dist*260;player.hit=.9;enemy.contact=1;cameraKick=.8;}
     }
     return true;
   });
-  projectiles=projectiles.filter(shot=>{shot.life-=dt;shot.x+=shot.vx*dt;shot.y+=shot.vy*dt;if(shot.life<=0)return false;if(Math.hypot(shot.x-player.x,shot.y-player.y)<player.radius+shot.radius&&player.hit<=0){player.mass=Math.max(stageStartMass(stageIndex)*.72,player.mass-stageStartMass(stageIndex)*.09);player.hit=.38;player.vx+=shot.vx*.42;player.vy+=shot.vy*.42;cameraKick=.65;return false;}return shot.x>0&&shot.x<world.width&&shot.y>0&&shot.y<world.height;});
+  projectiles=projectiles.filter(shot=>{shot.life-=dt;shot.x+=shot.vx*dt;shot.y+=shot.vy*dt;if(shot.life<=0)return false;if(Math.hypot(shot.x-player.x,shot.y-player.y)<player.radius+shot.radius&&player.hit<=0){loseMass(stageStartMass(stageIndex)*.032,"weapons fire");player.hit=.7;player.vx+=shot.vx*.42;player.vy+=shot.vy*.42;cameraKick=.65;return false;}return shot.x>0&&shot.x<world.width&&shot.y>0&&shot.y<world.height;});
   effects=effects.map(effect=>({...effect,life:effect.life-dt})).filter(effect=>effect.life>0);
-  if(objects.length<58&&stageIndex!==5&&stageIndex!==6){ const base=objects.length+Math.floor(elapsed*10);for(let i=0;i<36;i++){objects.push({x:seeded(base+i,14)*world.width,y:seeded(base+i,15)*world.height,vx:(seeded(base+i,16)-.5)*22,vy:(seeded(base+i,17)-.5)*22,mass:stageStartMass(stageIndex)*(.075+seeded(base+i,18)*.19),radius:5+seeded(base+i,19)*14,label:stages[stageIndex].labels[i%3],hue:seeded(base+i,20),phase:seeded(base+i,21)*6.28});}}
+  if(objects.length<48&&stageIndex!==5&&stageIndex!==6){ const base=objects.length+Math.floor(elapsed*10);for(let i=0;i<16;i++){objects.push({x:seeded(base+i,14)*world.width,y:seeded(base+i,15)*world.height,vx:(seeded(base+i,16)-.5)*22,vy:(seeded(base+i,17)-.5)*22,mass:stageStartMass(stageIndex)*(.03+seeded(base+i,18)*.045),radius:5+seeded(base+i,19)*14,label:stages[stageIndex].labels[i%3],hue:seeded(base+i,20),phase:seeded(base+i,21)*6.28});}}
   if(stageReadyForBreach()&&!stageTransition)beginBreach(); cameraKick=Math.max(0,cameraKick-dt*1.8);updateUi();
 }
 function triggerGravityPulse(){
@@ -350,8 +423,8 @@ function drawBackdrop(s,c){
   else if(stageIndex===4){ctx.globalAlpha=.25;for(let x=-200;x<width+300;x+=260){ctx.fillStyle=x%520===0?"#8deee1":"#6294b1";ctx.fillRect(x,0,3,height);ctx.fillRect(x+75,0,1,height);}for(let y=140;y<height;y+=210){ctx.fillRect(0,y,width,2);}}
   else {for(const m of motes){const p=screen(m,c);ctx.globalAlpha=m.a;ctx.fillStyle=m.r>1.4?s.palette[2]:"#fff";ctx.beginPath();ctx.arc(p.x,p.y,m.r*(stageIndex>7?1.5:1),0,Math.PI*2);ctx.fill();}}
   ctx.restore();
-  if(stageIndex===7){ctx.fillStyle="#163766";ctx.beginPath();ctx.arc(width*.78,height*.28,Math.min(width,height)*.18,0,Math.PI*2);ctx.fill();}
-  if(stageIndex===8){const sg=ctx.createRadialGradient(width*.77,height*.3,0,width*.77,height*.3,130);sg.addColorStop(0,"#fff");sg.addColorStop(.15,"#ffd56a");sg.addColorStop(1,"rgba(255,130,20,0)");ctx.fillStyle=sg;ctx.beginPath();ctx.arc(width*.77,height*.3,130,0,Math.PI*2);ctx.fill();}
+  if(stageIndex===7){const p=screen({x:world.width/2+420,y:world.height/2-180},c);const pr=Math.max(40,90*c.zoom);const g=ctx.createRadialGradient(p.x-pr*.3,p.y-pr*.3,pr*.1,p.x,p.y,pr);g.addColorStop(0,"#d7f4ff");g.addColorStop(.4,"#3d86c4");g.addColorStop(1,"#071426");ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.x,p.y,pr,0,Math.PI*2);ctx.fill();}
+  if(stageIndex===8){const p=screen({x:world.width/2+520,y:world.height/2-240},c);const sr=Math.max(50,120*c.zoom);const sg=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,sr);sg.addColorStop(0,"#fff");sg.addColorStop(.15,"#ffd56a");sg.addColorStop(1,"rgba(255,130,20,0)");ctx.fillStyle=sg;ctx.beginPath();ctx.arc(p.x,p.y,sr,0,Math.PI*2);ctx.fill();}
   if(stageIndex===9){ctx.save();ctx.translate(width*.75,height*.34);ctx.rotate(-.3);for(let a=0;a<3;a++){ctx.strokeStyle=`rgba(220,150,255,${.18-a*.035})`;ctx.lineWidth=26-a*7;ctx.beginPath();for(let t=0;t<Math.PI*3;t+=.06){const r=8+t*18;ctx.lineTo(Math.cos(t+a*2.1)*r,Math.sin(t+a*2.1)*r*.42);}ctx.stroke();}ctx.restore();}
 }
 function drawScaleRoutes(c){
@@ -369,7 +442,7 @@ function drawScaleRoutes(c){
   });ctx.restore();
 }
 function drawMomentum(){
-  if(feedCombo<2||comboTimer<=0)return;const strength=Math.min(1,comboTimer/.45);ctx.save();ctx.globalAlpha=strength;ctx.textAlign="center";ctx.shadowColor=stages[stageIndex].palette[2];ctx.shadowBlur=18;ctx.fillStyle="#f4fffc";ctx.font=`800 ${Math.min(42,20+feedCombo*.55)}px ui-monospace,monospace`;ctx.fillText(`${feedCombo}× FEED`,width/2,height*.2);ctx.font="700 10px ui-monospace,monospace";ctx.fillStyle=stages[stageIndex].palette[2];ctx.fillText(`MASS FLOW +${Math.min(150,Math.round((Math.min(2.5,1+(feedCombo-1)*.045)-1)*100))}%`,width/2,height*.2+20);ctx.restore();
+  if(feedCombo<2||comboTimer<=0)return;const strength=Math.min(1,comboTimer/.45);ctx.save();ctx.globalAlpha=strength;ctx.textAlign="center";ctx.shadowColor=stages[stageIndex].palette[2];ctx.shadowBlur=18;ctx.fillStyle="#f4fffc";ctx.font=`800 ${Math.min(42,20+feedCombo*.55)}px ui-monospace,monospace`;ctx.fillText(`${feedCombo}× FEED`,width/2,height*.2);ctx.font="700 10px ui-monospace,monospace";ctx.fillStyle=stages[stageIndex].palette[2];ctx.fillText(`MASS FLOW +${Math.round((Math.min(1.65,1+(feedCombo-1)*.022)-1)*100)}%`,width/2,height*.2+20);ctx.restore();
 }
 function drawEdgeSignals(c){
   if(stageIndex>=5||objects.length===0)return;
@@ -378,17 +451,31 @@ function drawEdgeSignals(c){
   for(const {o,d} of candidates){const p=screen(o,c);if(p.x>36&&p.x<width-36&&p.y>80&&p.y<height-36)continue;const angle=Math.atan2(p.y-height/2,p.x-width/2),margin=42,x=Math.max(margin,Math.min(width-margin,width/2+Math.cos(angle)*width*.46)),y=Math.max(90,Math.min(height-margin,height/2+Math.sin(angle)*height*.43));ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.globalAlpha=.35+Math.min(.55,500/d);ctx.fillStyle=stages[stageIndex].palette[2];ctx.beginPath();ctx.moveTo(9,0);ctx.lineTo(-6,-5);ctx.lineTo(-6,5);ctx.closePath();ctx.fill();ctx.restore();}
   ctx.restore();
 }
+function drawStationGlyph(label,x,y,w,h,destroyed){
+  ctx.save();ctx.translate(x+w/2,y+h/2);ctx.globalAlpha=destroyed?.28:.92;
+  ctx.strokeStyle=destroyed?"#6d7d88":"#9fe7ff";ctx.fillStyle=destroyed?"rgba(40,52,62,.7)":"rgba(18,48,72,.88)";ctx.lineWidth=1.2;
+  if(label.includes("COMMAND")){ctx.beginPath();ctx.arc(0,0,Math.min(w,h)*.38,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.beginPath();ctx.arc(0,0,Math.min(w,h)*.16,0,Math.PI*2);ctx.stroke();}
+  else if(label.includes("HABITAT")||label.includes("LIFE")){for(let i=-1;i<=1;i++){ctx.beginPath();ctx.roundRect(-w*.32,i*h*.22-h*.08,w*.64,h*.16,4);ctx.fill();ctx.stroke();}}
+  else if(label.includes("MEDICAL")){ctx.fillRect(-w*.08,-h*.28,w*.16,h*.56);ctx.fillRect(-w*.28,-h*.08,w*.56,h*.16);ctx.strokeRect(-w*.08,-h*.28,w*.16,h*.56);ctx.strokeRect(-w*.28,-h*.08,w*.56,h*.16);}
+  else if(label.includes("DOCKING")||label.includes("HANGAR")){ctx.beginPath();ctx.moveTo(-w*.38,h*.22);ctx.lineTo(-w*.18,-h*.28);ctx.lineTo(w*.18,-h*.28);ctx.lineTo(w*.38,h*.22);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle="#ffcf72";ctx.fillRect(-w*.08,-h*.08,w*.16,h*.22);}
+  else if(label.includes("CARGO")||label.includes("FABRICATION")||label.includes("INDUSTRIAL")){ctx.strokeRect(-w*.34,-h*.26,w*.68,h*.52);ctx.beginPath();ctx.moveTo(-w*.34,0);ctx.lineTo(w*.34,0);ctx.moveTo(0,-h*.26);ctx.lineTo(0,h*.26);ctx.stroke();}
+  else if(label.includes("REACTOR")){ctx.beginPath();ctx.arc(0,0,Math.min(w,h)*.3,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.strokeStyle="#ff8a5a";ctx.beginPath();ctx.arc(0,0,Math.min(w,h)*.14,0,Math.PI*2);ctx.stroke();}
+  else if(label.includes("ESCAPE")){ctx.beginPath();ctx.ellipse(0,0,w*.28,h*.16,0,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.beginPath();ctx.moveTo(w*.28,0);ctx.lineTo(w*.42,0);ctx.stroke();}
+  else if(label.includes("TRANSIT")){ctx.fillStyle="rgba(95,210,240,.35)";ctx.fillRect(-w*.46,-h*.18,w*.92,h*.36);ctx.strokeRect(-w*.46,-h*.18,w*.92,h*.36);}
+  else {ctx.beginPath();ctx.roundRect(-w*.34,-h*.24,w*.68,h*.48,5);ctx.fill();ctx.stroke();}
+  ctx.restore();
+}
 function drawMapRadar(){
   if(stageIndex!==5&&stageIndex!==6)return;
-  const radarW=Math.min(210,width*.28),radarH=radarW*(world.height/world.width),x=width-radarW-26,y=height-radarH-28;
-  ctx.save();ctx.globalAlpha=.88;ctx.fillStyle="rgba(2,8,14,.78)";ctx.strokeStyle=stageIndex===5?"#ffb45e":"#6dbbff";ctx.lineWidth=1;ctx.fillRect(x-8,y-24,radarW+16,radarH+32);ctx.strokeRect(x-8,y-24,radarW+16,radarH+32);ctx.fillStyle="#d9f7ff";ctx.font="700 8px ui-monospace,monospace";ctx.fillText(stageIndex===5?"LABORATORY DESTRUCTION MAP":"STATION DESTRUCTION MAP",x,y-10);
-  for(const room of mapRooms){const rx=x+room.x/world.width*radarW,ry=y+room.y/world.height*radarH,rw=Math.max(2,room.w/world.width*radarW),rh=Math.max(2,room.h/world.height*radarH);ctx.fillStyle=room.label.includes("TRANSIT")?"rgba(95,210,240,.28)":"rgba(110,190,220,.18)";ctx.strokeStyle="rgba(145,235,255,.42)";ctx.fillRect(rx,ry,rw,rh);ctx.strokeRect(rx,ry,rw,rh);}
+  const radarW=Math.min(230,width*.3),radarH=radarW*(world.height/world.width),x=width-radarW-26,y=height-radarH-28-(touchCapable?120:0);
+  ctx.save();ctx.globalAlpha=.92;ctx.fillStyle="rgba(2,8,14,.82)";ctx.strokeStyle=stageIndex===5?"#ffb45e":"#6dbbff";ctx.lineWidth=1;ctx.fillRect(x-8,y-24,radarW+16,radarH+32);ctx.strokeRect(x-8,y-24,radarW+16,radarH+32);ctx.fillStyle="#d9f7ff";ctx.font="700 8px ui-monospace,monospace";ctx.fillText(stageIndex===5?"LABORATORY DESTRUCTION MAP":"STATION DESTRUCTION MAP",x,y-10);
+  for(const room of mapRooms){const rx=x+room.x/world.width*radarW,ry=y+room.y/world.height*radarH,rw=Math.max(8,room.w/world.width*radarW),rh=Math.max(8,room.h/world.height*radarH);drawStationGlyph(room.label,rx,ry,rw,rh,room.destroyed);}
   const px=x+player.x/world.width*radarW,py=y+player.y/world.height*radarH;ctx.shadowColor="#fff";ctx.shadowBlur=8;ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(px,py,3.5,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
   ctx.fillStyle="#ff5f8f";for(const enemy of enemies){ctx.beginPath();ctx.arc(x+enemy.x/world.width*radarW,y+enemy.y/world.height*radarH,1.4,0,Math.PI*2);ctx.fill();}
   ctx.fillStyle="#70ffe3";for(let i=0;i<civilians.length;i+=5){const alien=civilians[i];ctx.fillRect(x+alien.x/world.width*radarW-1,y+alien.y/world.height*radarH-1,2,2);}ctx.restore();
 }
 function drawAbilityStatus(){
-  if(!running||stageTransition)return;const y=height-26,pulseReady=player.pulse<=0;ctx.save();ctx.textAlign="center";ctx.font="700 9px ui-monospace,monospace";ctx.fillStyle="rgba(2,8,14,.72)";ctx.strokeStyle="rgba(126,247,229,.28)";ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(width/2-150,y-17,300,25,12);ctx.fill();ctx.stroke();ctx.fillStyle="#a9bac2";ctx.fillText("SHIFT  DASH",width/2-76,y);ctx.fillStyle=pulseReady?"#8dffe9":"#71848d";ctx.fillText(pulseReady?"SPACE  PULSE READY":`SPACE  PULSE ${player.pulse.toFixed(1)}s`,width/2+57,y);ctx.restore();
+  if(!running||stageTransition||touchCapable)return;const y=height-26,pulseReady=player.pulse<=0;ctx.save();ctx.textAlign="center";ctx.font="700 9px ui-monospace,monospace";ctx.fillStyle="rgba(2,8,14,.72)";ctx.strokeStyle="rgba(126,247,229,.28)";ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(width/2-150,y-17,300,25,12);ctx.fill();ctx.stroke();ctx.fillStyle="#a9bac2";ctx.fillText("SHIFT  DASH",width/2-76,y);ctx.fillStyle=pulseReady?"#8dffe9":"#71848d";ctx.fillText(pulseReady?"SPACE  PULSE READY":`SPACE  PULSE ${player.pulse.toFixed(1)}s`,width/2+57,y);ctx.restore();
 }
 function drawPauseOverlay(){if(!paused)return;ctx.save();ctx.fillStyle="rgba(0,3,8,.64)";ctx.fillRect(0,0,width,height);ctx.textAlign="center";ctx.fillStyle="#f3fffd";ctx.font="800 30px ui-sans-serif,system-ui";ctx.fillText("Gravity waits.",width/2,height/2-8);ctx.fillStyle="#8dffe9";ctx.font="700 10px ui-monospace,monospace";ctx.fillText("PRESS ESC TO CONTINUE",width/2,height/2+22);ctx.restore();}
 function roomAtlasRegion(room){
@@ -429,19 +516,49 @@ function drawStructureArtwork(part,p,w,h){
   const [sx,sy,sw,sh]=structureAtlasRegion(part),scale=part.label.includes("interceptor")?1.85:1.35;
   ctx.save();ctx.globalAlpha=.96;ctx.drawImage(image,sx,sy,sw,sh,p.x-w*scale/2,p.y-h*scale/2,w*scale,h*scale);ctx.restore();return true;
 }
+function drawStationFloorTile(room,tile,p,w,h){
+  ctx.fillStyle=room.color;ctx.fillRect(p.x,p.y,w,h);
+  ctx.strokeStyle="rgba(150,220,245,.28)";ctx.lineWidth=1;ctx.strokeRect(p.x+1,p.y+1,w-2,h-2);
+  ctx.fillStyle="rgba(130,225,255,.12)";ctx.fillRect(p.x+4,p.y+4,Math.max(1,w-8),2);
+  if(room.label.includes("REACTOR")){ctx.strokeStyle="rgba(255,140,80,.35)";ctx.beginPath();ctx.arc(p.x+w/2,p.y+h/2,Math.min(w,h)*.22,0,Math.PI*2);ctx.stroke();}
+  else if(room.label.includes("HANGAR")||room.label.includes("DOCKING")){ctx.strokeStyle="rgba(255,210,120,.28)";ctx.strokeRect(p.x+w*.18,p.y+h*.22,w*.64,h*.56);}
+  else if(room.label.includes("HABITAT")){ctx.fillStyle="rgba(120,210,255,.16)";ctx.fillRect(p.x+w*.2,p.y+h*.28,w*.18,h*.18);ctx.fillRect(p.x+w*.58,p.y+h*.28,w*.18,h*.18);}
+  else if(room.label.includes("COMMAND")){ctx.strokeStyle="rgba(140,240,255,.3)";ctx.beginPath();ctx.arc(p.x+w/2,p.y+h/2,Math.min(w,h)*.2,0,Math.PI*2);ctx.stroke();}
+  else {ctx.fillStyle="rgba(180,230,255,.1)";ctx.fillRect(p.x+w*.42,p.y+h*.42,w*.16,h*.16);}
+}
+function drawCodeStationPart(part,p,w,h){
+  ctx.save();ctx.translate(p.x,p.y);ctx.shadowColor=part.color;ctx.shadowBlur=10;ctx.lineWidth=Math.max(1.2,2*(w/Math.max(part.w,1)));
+  if(part.label==="bulkhead"||part.label==="hull conduit"){
+    ctx.fillStyle="#1a3140";ctx.strokeStyle=part.color;ctx.fillRect(-w/2,-h/2,w,h);ctx.strokeRect(-w/2,-h/2,w,h);
+    ctx.fillStyle="rgba(140,220,255,.35)";for(let i=-2;i<=2;i++)ctx.fillRect(i*w*.16-w*.03,-h*.18,w*.06,h*.36);
+  } else if(part.label.includes("escape")){
+    ctx.fillStyle="#24384c";ctx.strokeStyle="#ffcf72";ctx.beginPath();ctx.moveTo(w*.48,0);ctx.lineTo(-w*.18,-h*.38);ctx.lineTo(-w*.42,0);ctx.lineTo(-w*.18,h*.38);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.fillStyle="#8fffea";ctx.fillRect(-w*.08,-h*.1,w*.22,h*.2);ctx.fillStyle="#ff9a61";ctx.beginPath();ctx.moveTo(-w*.42,-h*.16);ctx.lineTo(-w*.62,0);ctx.lineTo(-w*.42,h*.16);ctx.fill();
+  } else if(part.label.includes("reactor")){
+    ctx.fillStyle="#2a1b18";ctx.strokeStyle="#ff8a5a";ctx.beginPath();ctx.arc(0,0,Math.min(w,h)*.46,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.strokeStyle="#ffd36a";ctx.beginPath();ctx.arc(0,0,Math.min(w,h)*.22,0,Math.PI*2);ctx.stroke();ctx.fillStyle="#ffb45e";ctx.beginPath();ctx.arc(0,0,Math.min(w,h)*.1,0,Math.PI*2);ctx.fill();
+  } else if(part.label.includes("habitat")){
+    ctx.fillStyle="#1b3348";ctx.strokeStyle="#7ad0ff";ctx.beginPath();ctx.roundRect(-w*.46,-h*.32,w*.92,h*.64,8);ctx.fill();ctx.stroke();
+    ctx.fillStyle="#9fe7ff";ctx.fillRect(-w*.28,-h*.12,w*.16,h*.18);ctx.fillRect(w*.08,-h*.12,w*.16,h*.18);
+  } else {
+    ctx.fillStyle="#173044";ctx.strokeStyle="#68bfff";ctx.beginPath();ctx.roundRect(-w*.46,-h*.34,w*.92,h*.68,6);ctx.fill();ctx.stroke();
+    ctx.fillStyle="#8fffea";ctx.fillRect(-w*.28,-h*.08,w*.56,h*.16);ctx.fillStyle="#6dbbff";ctx.fillRect(-w*.34,h*.12,w*.18,h*.1);ctx.fillRect(w*.16,h*.12,w*.18,h*.1);
+  }
+  ctx.restore();
+}
 function drawStageMap(c){
   if(stageIndex!==5&&stageIndex!==6)return;
   ctx.save();
   for(const room of mapRooms)for(const tile of room.tiles){
     const p=screen(tile,c),w=tile.w*c.zoom,h=tile.h*c.zoom;
-    ctx.fillStyle=room.color;ctx.fillRect(p.x,p.y,w,h);
-    ctx.strokeStyle="rgba(120,200,230,.25)";ctx.lineWidth=1;ctx.strokeRect(p.x+1,p.y+1,w-2,h-2);
-    ctx.fillStyle="rgba(130,225,255,.18)";ctx.fillRect(p.x+5,p.y+5,Math.max(1,w-10),2);
+    if(stageIndex===6)drawStationFloorTile(room,tile,p,w,h);
+    else {ctx.fillStyle=room.color;ctx.fillRect(p.x,p.y,w,h);ctx.strokeStyle="rgba(120,200,230,.25)";ctx.lineWidth=1;ctx.strokeRect(p.x+1,p.y+1,w-2,h-2);ctx.fillStyle="rgba(130,225,255,.18)";ctx.fillRect(p.x+5,p.y+5,Math.max(1,w-10),2);}
   }
   ctx.globalAlpha=1;
   for(const mark of damageMarks){const p=screen(mark,c),r=mark.r*c.zoom;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(mark.angle);const scorch=ctx.createRadialGradient(0,0,0,0,0,r);scorch.addColorStop(0,"rgba(0,0,0,.9)");scorch.addColorStop(.55,"rgba(55,20,18,.62)");scorch.addColorStop(1,"rgba(255,95,45,0)");ctx.fillStyle=scorch;ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();if(art.destruction.complete&&art.destruction.naturalWidth){const variant=Math.abs(Math.floor(mark.angle*10))%4;ctx.globalAlpha=.9;ctx.drawImage(art.destruction,variant*100,220,100,115,-r,-r,r*2,r*2);}ctx.strokeStyle=mark.color;ctx.globalAlpha=.55;for(let i=0;i<5;i++){ctx.rotate(1.25);ctx.beginPath();ctx.moveTo(r*.2,0);ctx.lineTo(r*(.65+i*.06),Math.sin(i)*r*.22);ctx.stroke();}ctx.restore();}
   for(const part of structures){
     const p=screen(part,c),w=Math.max(2,part.w*c.zoom),h=Math.max(2,part.h*c.zoom);
+    if(stageIndex===6){drawCodeStationPart(part,p,w,h);continue;}
     if(drawStructureArtwork(part,p,w,h))continue;
     ctx.shadowColor=part.color;ctx.shadowBlur=8;ctx.fillStyle="#17242c";ctx.strokeStyle=part.color;ctx.lineWidth=Math.max(1,2*c.zoom);ctx.fillRect(p.x-w/2,p.y-h/2,w,h);ctx.strokeRect(p.x-w/2,p.y-h/2,w,h);
     if(part.label!=="bulkhead"&&part.label!=="hull conduit"){ctx.fillStyle=part.color;ctx.globalAlpha=.75;ctx.fillRect(p.x-w*.3,p.y-h*.16,w*.6,h*.32);ctx.globalAlpha=1;}
@@ -488,15 +605,21 @@ function drawObject(o,c){
     if(art.labMachinery.complete&&art.labMachinery.naturalWidth){const region=o.label.includes("specimen")||o.label.includes("bio")?[1100,410,125,145]:o.label.includes("reactor")?[770,555,175,95]:[1000,565,150,90];ctx.drawImage(art.labMachinery,...region,-r*1.4,-r*1.15,r*2.8,r*2.3);}
     else {ctx.fillStyle="#213342";ctx.strokeStyle="#ffb45e";ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(-r,-r*.62,r*2,r*1.24,r*.18);ctx.fill();ctx.stroke();ctx.fillStyle="#7fffee";ctx.fillRect(-r*.65,-r*.3,r*1.1,r*.34);}
   } else if(stageIndex===6){
-    if(art.stationMachinery.complete&&art.stationMachinery.naturalWidth){const region=o.label.includes("escape")?[635,600,175,110]:o.label.includes("reactor")?[10,145,190,125]:o.label.includes("cargo")?[1060,340,165,100]:[650,350,160,95];ctx.drawImage(art.stationMachinery,...region,-r*1.55,-r*1.1,r*3.1,r*2.2);}
-    else {ctx.fillStyle="#20364f";ctx.strokeStyle="#79c7ff";ctx.lineWidth=2;ctx.fillRect(-r*.9,-r*.38,r*1.8,r*.76);ctx.strokeRect(-r*.9,-r*.38,r*1.8,r*.76);ctx.fillStyle="#8fffea";for(let i=-2;i<=2;i++)ctx.fillRect(i*r*.3-r*.06,-r*.18,r*.12,r*.36);ctx.fillStyle="#ff9a61";ctx.beginPath();ctx.moveTo(-r*.9,-r*.24);ctx.lineTo(-r*1.45,0);ctx.lineTo(-r*.9,r*.24);ctx.fill();}
+    if(o.label.includes("escape")){ctx.fillStyle="#24384c";ctx.strokeStyle="#ffcf72";ctx.beginPath();ctx.moveTo(r*1.2,0);ctx.lineTo(-r*.4,-r*.7);ctx.lineTo(-r*.95,0);ctx.lineTo(-r*.4,r*.7);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle="#8fffea";ctx.fillRect(-r*.15,-r*.18,r*.5,r*.36);}
+    else if(o.label.includes("reactor")){ctx.fillStyle="#2a1b18";ctx.strokeStyle="#ff8a5a";ctx.beginPath();ctx.arc(0,0,r*.9,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.strokeStyle="#ffd36a";ctx.beginPath();ctx.arc(0,0,r*.4,0,Math.PI*2);ctx.stroke();}
+    else if(o.label.includes("cargo")){ctx.fillStyle="#3a3328";ctx.strokeStyle="#d7c08a";ctx.fillRect(-r*.9,-r*.6,r*1.8,r*1.2);ctx.strokeRect(-r*.9,-r*.6,r*1.8,r*1.2);ctx.beginPath();ctx.moveTo(-r*.9,0);ctx.lineTo(r*.9,0);ctx.moveTo(0,-r*.6);ctx.lineTo(0,r*.6);ctx.stroke();}
+    else {ctx.fillStyle="#1b3348";ctx.strokeStyle="#7ad0ff";ctx.beginPath();ctx.roundRect(-r,-r*.62,r*2,r*1.24,r*.2);ctx.fill();ctx.stroke();ctx.fillStyle="#9fe7ff";ctx.fillRect(-r*.55,-r*.22,r*.35,r*.28);ctx.fillRect(r*.15,-r*.22,r*.35,r*.28);}
   } else if(stageIndex===7){
-    if(o.label==="moon"){ctx.fillStyle=orbGradient(r,"#eef5ff","#4e6386");ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();ctx.fillStyle="rgba(20,30,50,.25)";ctx.beginPath();ctx.arc(-r*.25,r*.2,r*.22,0,Math.PI*2);ctx.fill();}
+    if(o.label==="homeworld"||o.body==="planet"){const g=ctx.createRadialGradient(-r*.3,-r*.3,r*.1,0,0,r);g.addColorStop(0,"#d7f4ff");g.addColorStop(.35,"#3d86c4");g.addColorStop(.7,"#1a3f78");g.addColorStop(1,"#071426");ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();ctx.strokeStyle="rgba(170,220,255,.45)";ctx.beginPath();ctx.ellipse(0,0,r*1.35,r*.28,.4,0,Math.PI*2);ctx.stroke();ctx.fillStyle="rgba(90,180,120,.35)";ctx.beginPath();ctx.ellipse(-r*.15,r*.1,r*.35,r*.18,.4,0,Math.PI*2);ctx.fill();}
+    else if(o.label==="moon"){ctx.fillStyle=orbGradient(r,"#eef5ff","#4e6386");ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();ctx.fillStyle="rgba(20,30,50,.25)";ctx.beginPath();ctx.arc(-r*.25,r*.2,r*.22,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(r*.28,-r*.18,r*.12,0,Math.PI*2);ctx.fill();}
+    else if(o.label==="orbital city"){ctx.strokeStyle="#9fd4ff";ctx.fillStyle="#1a3358";ctx.beginPath();ctx.arc(0,0,r*.7,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.beginPath();ctx.ellipse(0,0,r*1.2,r*.35,o.phase,0,Math.PI*2);ctx.stroke();}
     else {ctx.fillStyle="#75b9ff";ctx.strokeStyle="#d7f1ff";ctx.beginPath();ctx.moveTo(r*1.35,0);ctx.lineTo(-r*.8,-r*.6);ctx.lineTo(-r*.42,0);ctx.lineTo(-r*.8,r*.6);ctx.closePath();ctx.fill();ctx.stroke();}
   } else if(stageIndex===8){
-    if(o.label==="gas giant"){ctx.fillStyle=orbGradient(r,"#fff1ba","#ad542a");ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();ctx.strokeStyle="rgba(255,235,185,.7)";for(let y=-.5;y<=.5;y+=.33){ctx.beginPath();ctx.ellipse(0,y*r,r*.9,r*.12,0,0,Math.PI*2);ctx.stroke();}}
+    if(o.label==="star"||o.body==="star"){const sg=ctx.createRadialGradient(0,0,0,0,0,r*1.4);sg.addColorStop(0,"#fff");sg.addColorStop(.2,"#ffe08a");sg.addColorStop(.55,"#ff9a32");sg.addColorStop(1,"rgba(255,90,20,0)");ctx.fillStyle=sg;ctx.beginPath();ctx.arc(0,0,r*1.4,0,Math.PI*2);ctx.fill();}
+    else if(o.label==="gas giant"){ctx.fillStyle=orbGradient(r,"#fff1ba","#ad542a");ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();ctx.strokeStyle="rgba(255,235,185,.7)";for(let y=-.5;y<=.5;y+=.33){ctx.beginPath();ctx.ellipse(0,y*r,r*.9,r*.12,0,0,Math.PI*2);ctx.stroke();}}
     else {ctx.fillStyle=orbGradient(r,"#fff","#ff7a1f");ctx.beginPath();ctx.arc(0,0,r*.72,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#ffd36a";for(let i=0;i<6;i++){ctx.rotate(Math.PI/3);ctx.beginPath();ctx.moveTo(r*.7,0);ctx.lineTo(r*1.35,0);ctx.stroke();}}
   } else {
+    if(o.label==="galactic core"||o.body==="core"){const cg=ctx.createRadialGradient(0,0,0,0,0,r*1.5);cg.addColorStop(0,"#fff");cg.addColorStop(.25,"#f0bcff");cg.addColorStop(1,"rgba(80,20,120,0)");ctx.fillStyle=cg;ctx.beginPath();ctx.arc(0,0,r*1.5,0,Math.PI*2);ctx.fill();}
     ctx.save();ctx.scale(1,.48);for(let arm=0;arm<3;arm++){ctx.rotate(Math.PI*2/3);ctx.strokeStyle=arm===0?"#f0bcff":"rgba(130,194,255,.65)";ctx.lineWidth=Math.max(1,r*.17);ctx.beginPath();for(let t=0;t<Math.PI*2.6;t+=.16){const rr=r*.12+t*r*.18;ctx.lineTo(Math.cos(t)*rr,Math.sin(t)*rr);}ctx.stroke();}ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(0,0,r*.32,0,Math.PI*2);ctx.fill();ctx.restore();
   }
   ctx.shadowBlur=0;
@@ -533,7 +656,33 @@ function drawScaleVeil(){
 function draw(){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.shadowBlur=0;ctx.clearRect(0,0,width,height);const c=camera();drawBackdrop(stages[stageIndex],c);drawScaleRoutes(c);drawStageMap(c);for(const o of objects)drawObject(o,c);drawCivilians(c);for(const enemy of enemies)drawEnemy(enemy,c);drawProjectiles(c);drawAntimatterLasers(c);drawEffects(c);drawPlayer(c);drawEdgeSignals(c);drawMomentum();drawMapRadar();drawAbilityStatus();if(player.hit>0){ctx.fillStyle=`rgba(255,50,80,${Math.min(.7,player.hit*.18)})`;ctx.fillRect(0,0,width,height);}drawScaleVeil();drawPauseOverlay();}
 function frame(now){const dt=Math.min(.033,(now-last)/1000||0);last=now;if(running&&!paused)update(dt);draw();requestAnimationFrame(frame);}
 
+function bindTouchControls(){
+  if(!touchStick)return;
+  const setKnob=(x,y)=>{touchKnob.style.left=`${35+x*32}px`;touchKnob.style.top=`${35+y*32}px`;};
+  const updateStick=event=>{
+    const rect=touchStick.getBoundingClientRect();
+    const px=(event.clientX-rect.left)/rect.width*2-1;
+    const py=(event.clientY-rect.top)/rect.height*2-1;
+    const mag=Math.hypot(px,py)||1;const scale=Math.min(1,mag);
+    touchMove.x=px/mag*scale;touchMove.y=py/mag*scale;touchMove.active=true;setKnob(touchMove.x,touchMove.y);
+  };
+  touchStick.addEventListener("pointerdown",event=>{touchStick.setPointerCapture(event.pointerId);updateStick(event);event.preventDefault();});
+  touchStick.addEventListener("pointermove",event=>{if(touchMove.active)updateStick(event);});
+  const endStick=()=>{touchMove.x=0;touchMove.y=0;touchMove.active=false;setKnob(0,0);};
+  touchStick.addEventListener("pointerup",endStick);touchStick.addEventListener("pointercancel",endStick);
+  document.querySelector("#touchDash").addEventListener("pointerdown",event=>{touchDashQueued=true;event.preventDefault();});
+  document.querySelector("#touchPulse").addEventListener("pointerdown",event=>{triggerGravityPulse();event.preventDefault();});
+}
 addEventListener("resize",resize);addEventListener("keydown",e=>{if(e.key==="Escape"&&running){paused=!paused;keys.clear();e.preventDefault();return;}keys.add(e.key.toLowerCase());if(e.code==="Space"&&!e.repeat)triggerGravityPulse();if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(e.key.toLowerCase()))e.preventDefault();});addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));
 beginOriginButton.addEventListener("click",begin);playAllOriginButton.addEventListener("click",()=>{selectedStartStage=0;begin();});levelMenuButton.addEventListener("click",showLevelMenu);document.querySelector("#replayOrigin").addEventListener("click",showLevelMenu);
+document.querySelector("#mainMenuLink").addEventListener("click",showLevelMenu);
+document.querySelector("#endingMenuLink").addEventListener("click",showLevelMenu);
+document.querySelector("#defeatMenuLink").addEventListener("click",showLevelMenu);
+document.querySelector("#retryScale").addEventListener("click",()=>{selectedStartStage=stageIndex;begin();});
+document.querySelector("#tutorialNext").addEventListener("click",advanceTutorial);
+document.querySelector("#tutorialSkip").addEventListener("click",finishTutorial);
+toggleLevelJump.addEventListener("click",()=>{const open=levelJump.hidden;levelJump.hidden=!open;toggleLevelJump.setAttribute("aria-expanded",String(open));toggleLevelJump.textContent=open?"Hide individual scales":"Jump to a later scale";});
+pauseButton.addEventListener("click",()=>{if(!running)return;paused=!paused;keys.clear();pauseButton.textContent=paused?"Resume":"Pause";});
 originAudioButton.addEventListener("click",()=>{musicEnabled=!musicEnabled;syncOriginMusic();});
+bindTouchControls();
 resize();renderLevelSelect();reset();syncOriginMusic();draw();requestAnimationFrame(frame);
