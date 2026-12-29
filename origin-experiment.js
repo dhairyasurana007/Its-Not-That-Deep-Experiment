@@ -637,21 +637,26 @@ function hudClear(x,y){
   if((stageIndex===5||stageIndex===6)&&x>width-360&&y>height-320)return false;
   return true;
 }
+let bubbleSlots=[];
 function drawSpeechBubble(x,y,text,alpha){
-  if(!hudClear(x,y-28))return;
-  ctx.save();ctx.globalAlpha=alpha;ctx.font="bold 9px ui-monospace,monospace";const w=Math.min(170,ctx.measureText(text).width+20),h=27;const bx=Math.max(6,Math.min(width-w-6,x-w/2)),by=Math.max(124,y-h-18);ctx.fillStyle="#fffdf2";ctx.strokeStyle="#111827";ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(bx,by,w,h,7);ctx.fill();ctx.stroke();ctx.beginPath();ctx.moveTo(x-5,by+h);ctx.lineTo(x+2,by+h+9);ctx.lineTo(x+8,by+h);ctx.fill();ctx.stroke();ctx.fillStyle="#111827";ctx.textAlign="center";ctx.fillText(text,bx+w/2,by+17);ctx.restore();
+  if(!hudClear(x,y-28))return false;
+  ctx.font="bold 9px ui-monospace,monospace";const w=Math.min(190,ctx.measureText(text).width+20),h=27;let bx=Math.max(6,Math.min(width-w-6,x-w/2)),by=Math.max(124,y-h-18);
+  if(bubbleSlots.some(slot=>bx<slot.x+slot.w+10&&bx+w+10>slot.x&&by<slot.y+slot.h+10&&by+h+10>slot.y)){by=Math.max(124,by-34);if(bubbleSlots.some(slot=>bx<slot.x+slot.w+10&&bx+w+10>slot.x&&by<slot.y+slot.h+10&&by+h+10>slot.y))return false;}
+  bubbleSlots.push({x:bx,y:by,w,h});
+  ctx.save();ctx.globalAlpha=alpha;ctx.fillStyle="#fffdf2";ctx.strokeStyle="#111827";ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(bx,by,w,h,7);ctx.fill();ctx.stroke();ctx.beginPath();ctx.moveTo(x-5,by+h);ctx.lineTo(x+2,by+h+9);ctx.lineTo(x+8,by+h);ctx.fill();ctx.stroke();ctx.fillStyle="#111827";ctx.textAlign="center";ctx.fillText(text,bx+w/2,by+17);ctx.restore();
+  return true;
 }
 function drawCivilians(c){
-  let bubbles=0;
+  let bubbles=0;bubbleSlots=[];
   for(const alien of civilians){const p=screen(alien,c),r=Math.max(4,Math.min(18,alien.radius*c.zoom));if(p.x<-40||p.x>width+40||p.y<-40||p.y>height+40)continue;const panic=Math.hypot(alien.x-player.x,alien.y-player.y)<850;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(Math.atan2(alien.vy,alien.vx)+Math.PI/2);ctx.strokeStyle=alien.bodyColor;ctx.fillStyle=alien.bodyColor;ctx.lineWidth=Math.max(1,r*.18);
-    if(art.characters.complete&&art.characters.naturalWidth){const row=alien.species%8,col=panic?1+Math.floor((alien.phase/1.8)%3):0,sx=84+col*48,sy=row*128+8;ctx.rotate(-(Math.atan2(alien.vy,alien.vx)+Math.PI/2));ctx.drawImage(art.characters,sx,sy,46,58,-r*1.15,-r*1.45,r*2.3,r*2.9);ctx.restore();if(panic&&alien.bubbleLife>0&&bubbles<3){drawSpeechBubble(p.x,p.y-r*1.5,alien.panicLine,Math.min(1,alien.bubbleLife*2));bubbles++;}continue;}
+    if(art.characters.complete&&art.characters.naturalWidth){const row=alien.species%8,col=panic?1+Math.floor((alien.phase/1.8)%3):0,sx=84+col*48,sy=row*128+8;ctx.rotate(-(Math.atan2(alien.vy,alien.vx)+Math.PI/2));ctx.drawImage(art.characters,sx,sy,46,58,-r*1.15,-r*1.45,r*2.3,r*2.9);ctx.restore();if(panic&&alien.bubbleLife>0&&bubbles<3&&drawSpeechBubble(p.x,p.y-r*1.5,alien.panicLine,Math.min(1,alien.bubbleLife*2)))bubbles++;continue;}
     if(alien.species===0){ctx.beginPath();ctx.ellipse(0,-r*.4,r*.56,r*.62,0,0,Math.PI*2);ctx.fill();}
     else if(alien.species===1){ctx.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3,rr=i%2?r*.7:r;ctx.lineTo(Math.cos(a)*rr,Math.sin(a)*rr-r*.35);}ctx.closePath();ctx.fill();}
     else if(alien.species===2){ctx.beginPath();ctx.arc(0,-r*.45,r*.55,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.moveTo(-r*.55,-r*.5);ctx.quadraticCurveTo(-r*1.1,-r*1.5,-r*.45,-r*1.65);ctx.moveTo(r*.55,-r*.5);ctx.quadraticCurveTo(r*1.1,-r*1.5,r*.45,-r*1.65);ctx.stroke();}
     else {ctx.beginPath();ctx.ellipse(0,-r*.4,r*.72,r*.48,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.moveTo(-r*.6,-r*.35);ctx.lineTo(-r*1.2,-r*.9);ctx.moveTo(r*.6,-r*.35);ctx.lineTo(r*1.2,-r*.9);ctx.stroke();}
     ctx.fillStyle="#081016";for(let eye=0;eye<alien.eyeCount;eye++){const ex=(eye-(alien.eyeCount-1)/2)*r*.28;ctx.beginPath();ctx.arc(ex,-r*.48,r*.09,0,Math.PI*2);ctx.fill();}
     ctx.strokeStyle=alien.bodyColor;ctx.beginPath();ctx.moveTo(0,r*.05);ctx.lineTo(0,r*.9);ctx.moveTo(0,r*.28);ctx.lineTo(-r*.7,r*.5+Math.sin(alien.phase)*r*.22);ctx.moveTo(0,r*.28);ctx.lineTo(r*.7,r*.5-Math.sin(alien.phase)*r*.22);ctx.moveTo(0,r*.9);ctx.lineTo(-r*.52,r*1.5);ctx.moveTo(0,r*.9);ctx.lineTo(r*.52,r*1.5);ctx.stroke();ctx.restore();
-    if(panic&&alien.bubbleLife>0&&bubbles<3){drawSpeechBubble(p.x,p.y-r*1.5,alien.panicLine,Math.min(1,alien.bubbleLife*2));bubbles++;}
+    if(panic&&alien.bubbleLife>0&&bubbles<3&&drawSpeechBubble(p.x,p.y-r*1.5,alien.panicLine,Math.min(1,alien.bubbleLife*2)))bubbles++;
   }
 }
 function orbGradient(r,inner,outer){const g=ctx.createRadialGradient(-r*.3,-r*.35,0,0,0,r);g.addColorStop(0,"#fff");g.addColorStop(.2,inner);g.addColorStop(1,outer);return g;}
