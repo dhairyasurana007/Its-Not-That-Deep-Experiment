@@ -324,15 +324,17 @@ function beginBreach(){
   if(stageTransition)return;
   if(stageIndex>=stages.length-1){running=false;setTouchVisible(false);const seconds=Math.max(1,Math.round((performance.now()-runStartedAt)/1000)),minutes=Math.floor(seconds/60),remainder=String(seconds%60).padStart(2,"0");runSummary.textContent=`RUN ${minutes}:${remainder} · ${totalConsumed} CONSUMED · BEST CHAIN ${bestCombo}× · FINAL MASS ${player.mass.toExponential(2)}`;ending.hidden=false;return;}
   stageTransition=true;transitionTimer=2.35;
+  document.querySelector("#transitionEyebrow").textContent="SCALE BREACH";
   ui.transitionTitle.textContent=`${stages[stageIndex].name} limit reached`;ui.transitionCopy.textContent="The horizon fills the frame. Pulling back to the next order of scale…";
   transitionCard.hidden=false;transitionCard.style.animation="none";void transitionCard.offsetWidth;transitionCard.style.animation="breach 2.35s both";
 }
 function completeBreach(){
   const previousMass=player.mass;
   stageIndex++; player.mass=stageStartMass(stageIndex); peakMass=player.mass; player.vx*=.25;player.vy*=.25; cameraKick=0; feedCombo=0; comboTimer=0; collapseLock=0; player.hit=3.2;
-  makeObjects();player.x=world.width/2;player.y=world.height/2;buildLadder();updateUi();scaleVeilTimer=.72;stageTransition=false;stageStartedAt=performance.now();
+  makeObjects();player.x=world.width/2;player.y=world.height/2;buildLadder();updateUi();scaleVeilTimer=1.8;stageTransition=false;stageStartedAt=performance.now();
+  document.querySelector("#transitionEyebrow").textContent="SCALE BREACH";
   ui.transitionTitle.textContent=stages[stageIndex].name;ui.transitionCopy.textContent=`${stages[stageIndex].copy} Mass recalibrated from ${formatMass(previousMass)} to ${formatMass(player.mass)} for this scale.`;
-  transitionCard.style.animation="none";void transitionCard.offsetWidth;transitionCard.style.animation="breach .72s both";
+  transitionCard.hidden=false;transitionCard.style.animation="none";void transitionCard.offsetWidth;transitionCard.style.animation="breach 1.8s both";
 }
 function updateStageMap(dt){
   if(stageIndex!==5&&stageIndex!==6)return;
