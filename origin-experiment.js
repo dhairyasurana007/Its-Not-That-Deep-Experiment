@@ -213,6 +213,22 @@ function buildLaboratoryMap(){
   addRoom(4000,940,420,380,"SERVICE CORRIDOR","#142433");
   addRoom(700,2080,420,360,"SERVICE CORRIDOR","#142433");
   addRoom(4000,2080,420,360,"SERVICE CORRIDOR","#142433");
+  addRoom(230,940,1280,380,"SERVICE CORRIDOR","#1a3040");
+  addRoom(1840,880,1520,170,"SERVICE CORRIDOR","#1a3040");
+  addRoom(3690,940,1260,380,"SERVICE CORRIDOR","#1a3040");
+  addRoom(180,2080,1350,360,"SERVICE CORRIDOR","#1a3040");
+  addRoom(1850,2250,1500,240,"SERVICE CORRIDOR","#1a3040");
+  addRoom(3660,2080,1370,360,"SERVICE CORRIDOR","#1a3040");
+  addRoom(1120,180,720,200,"SERVICE CORRIDOR","#1a3040");
+  addRoom(3360,180,330,200,"SERVICE CORRIDOR","#1a3040");
+  addRoom(1510,590,330,390,"SERVICE CORRIDOR","#1a3040");
+  addRoom(3360,590,330,390,"SERVICE CORRIDOR","#1a3040");
+  addRoom(1530,1320,320,820,"SERVICE CORRIDOR","#1a3040");
+  addRoom(3350,1320,310,820,"SERVICE CORRIDOR","#1a3040");
+  addRoom(1540,2490,290,670,"SERVICE CORRIDOR","#1a3040");
+  addRoom(3370,2490,320,670,"SERVICE CORRIDOR","#1a3040");
+  addRoom(160,180,70,1140,"SERVICE CORRIDOR","#1a3040");
+  addRoom(4950,180,90,1140,"SERVICE CORRIDOR","#1a3040");
   addCivilians(76,"alien scientist","#80f7b1");player.x=cx;player.y=cy;
 }
 function buildStationMap(){
@@ -593,7 +609,7 @@ function drawStageMap(c){
   if(stageIndex!==5&&stageIndex!==6)return;
   ctx.save();
   const deckA=screen({x:0,y:0},c),deckB=screen({x:world.width,y:world.height},c);
-  ctx.fillStyle=stageIndex===6?"#0b1824":"#121820";ctx.fillRect(deckA.x,deckA.y,deckB.x-deckA.x,deckB.y-deckA.y);
+  ctx.fillStyle=stageIndex===6?"#123044":"#243848";ctx.fillRect(deckA.x,deckA.y,deckB.x-deckA.x,deckB.y-deckA.y);
   for(const room of mapRooms)for(const tile of room.tiles){
     const p=screen(tile,c),w=tile.w*c.zoom,h=tile.h*c.zoom;
     if(p.x+w<0||p.y+h<0||p.x>width||p.y>height)continue;
