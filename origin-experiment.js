@@ -66,7 +66,7 @@ let objects=[], enemies=[], projectiles=[], effects=[], motes=[], mapRooms=[], s
 let selectedStartStage=0;
 let feedCombo=0,comboTimer=0,bestCombo=0;
 let musicEnabled=true;
-let runStartedAt=0,totalConsumed=0,stageStartedAt=0,massDeltaTimer=0,collapseLock=0;
+let runStartedAt=0,totalConsumed=0,stageStartedAt=0,massDeltaTimer=0,collapseLock=0,hazardNoticeTimer=0;
 let tutorialActive=false,tutorialStep=0,touchMove={x:0,y:0,active:false},touchDashQueued=false;
 const tutorialSteps=[
   {title:"Move", text:"Use WASD, the arrow keys, or the left stick on a phone to drift."},
@@ -160,8 +160,8 @@ function addRoom(x,y,w,h,label,color){
 }
 function buildApparatusLasers(){
   antimatterLasers=[];
-  const layouts=[{x:0,y:330,angle:0,length:world.width},{x:0,y:900,angle:0,length:world.width},{x:580,y:0,angle:Math.PI/2,length:world.height},{x:1780,y:0,angle:Math.PI/2,length:world.height},{x:330,y:80,angle:.58,length:2500}];
-  layouts.forEach((laser,index)=>antimatterLasers.push({...laser,state:"idle",timer:1.1+seeded(index,240)*2.8,cycle:4.1+seeded(index,241)*2.2,width:58}));
+  const layouts=[{x:0,y:460,angle:0,length:world.width},{x:0,y:1240,angle:0,length:world.width},{x:780,y:0,angle:Math.PI/2,length:world.height},{x:1820,y:0,angle:Math.PI/2,length:world.height}];
+  layouts.forEach((laser,index)=>antimatterLasers.push({...laser,state:"idle",timer:2.8+seeded(index,240)*2.2,cycle:8.4+seeded(index,241)*2.6,width:26}));
 }
 function addRoomMatter(room,count,label,massScale,radiusBase,salt){for(let i=0;i<count;i++){const x=room.x+70+seeded(i,salt)*(room.w-140),y=room.y+70+seeded(i,salt+1)*(room.h-140),speed=label.includes("escape")?80:18;objects.push({x,y,vx:(seeded(i,salt+2)-.5)*speed,vy:(seeded(i,salt+3)-.5)*speed,mass:stageStartMass(stageIndex)*massScale*(.72+seeded(i,salt+4)*.7),radius:radiusBase+seeded(i,salt+5)*radiusBase*.7,label,hue:seeded(i,salt+6),phase:seeded(i,salt+7)*Math.PI*2});}}
 function wallRoom(room,gaps=[]){
@@ -264,7 +264,7 @@ function updateUi(){
   else {const progress=Math.floor(stageProgress()*100);ui.hint.textContent=`${progress}% TO SCALE BREACH · ${threat}${feedCombo>1?` · ${feedCombo}× feed chain`:""}${player.mass<start*.7?" · MASS CRITICAL":""}`;}
   if(massDeltaTimer<=0){massDelta.hidden=true;massReadout.classList.remove("is-hit");}
 }
-function reset(){ stageIndex=selectedStartStage; elapsed=0; transitionTimer=0;scaleVeilTimer=0;stageTransition=false;paused=false;feedCombo=0;comboTimer=0;bestCombo=0;collapseLock=0;player.x=world.width/2;player.y=world.height/2;player.vx=0;player.vy=0;player.mass=stageStartMass(stageIndex);player.radius=12;player.hit=1.8;player.pulse=0;player.dash=0;buildLadder();makeObjects();cameraState.x=player.x;cameraState.y=player.y;updateUi();ending.hidden=true;defeat.hidden=true;stageStartedAt=performance.now(); }
+function reset(){ stageIndex=selectedStartStage; elapsed=0; transitionTimer=0;scaleVeilTimer=0;hazardNoticeTimer=0;stageTransition=false;paused=false;feedCombo=0;comboTimer=0;bestCombo=0;collapseLock=0;player.x=world.width/2;player.y=world.height/2;player.vx=0;player.vy=0;player.mass=stageStartMass(stageIndex);player.radius=12;player.hit=1.8;player.pulse=0;player.dash=0;buildLadder();makeObjects();cameraState.x=player.x;cameraState.y=player.y;updateUi();ending.hidden=true;defeat.hidden=true;stageStartedAt=performance.now(); }
 function syncOriginMusic(){originMusic.volume=.42;originMusic.muted=!musicEnabled;originAudioButton.textContent=musicEnabled?"Music On":"Music Off";originAudioButton.setAttribute("aria-pressed",String(musicEnabled));if(musicEnabled)originMusic.play().catch(()=>{});}
 function setTouchVisible(visible){touchControls.hidden=!(touchCapable&&visible);if(pauseButton)pauseButton.hidden=!(touchCapable&&visible);}
 function begin(){
@@ -325,12 +325,19 @@ function updateStageMap(dt){
   }
 }
 function killPlayerWithAntimatter(){
-  if(player.hit>5)return;player.hit=9;cameraKick=1;effects.push({x:player.x,y:player.y,color:"#ff244f",life:1.1,max:1.1,r:110});ui.transitionTitle.textContent="EVENT HORIZON ANNIHILATED";ui.transitionCopy.textContent="Antimatter is not edible. Reconstituting the experiment…";transitionCard.hidden=false;
-  setTimeout(()=>{if(stageIndex===4){player.mass=stageStartMass(stageIndex);player.vx=0;player.vy=0;player.hit=0;player.pulse=0;transitionCard.hidden=true;makeObjects();cameraState.x=player.x;cameraState.y=player.y;last=performance.now();}},900);
+  if(player.hit>0||stageTransition||hazardNoticeTimer>0)return;
+  const before=player.mass;
+  player.mass=Math.max(stageStartMass(stageIndex)*.62,player.mass-Math.max(stageStartMass(stageIndex)*.1,player.mass*.14));
+  noteMassChange(player.mass-before,"antimatter graze");
+  player.hit=3.4;player.vx*=.25;player.vy*=.25;cameraKick=1;hazardNoticeTimer=1.35;
+  effects.push({x:player.x,y:player.y,color:"#ff244f",life:1.1,max:1.1,r:110});
+  ui.transitionTitle.textContent="ANTIMATTER GRAZE";
+  ui.transitionCopy.textContent="The beam stripped some mass. Clear the lane while the field resets.";
+  transitionCard.hidden=false;
 }
 function updateAntimatterLasers(dt){
   if(stageIndex!==4||stageTransition)return;
-  for(const laser of antimatterLasers){laser.timer-=dt;if(laser.state==="idle"&&laser.timer<=0){laser.state="warning";laser.timer=2;}else if(laser.state==="warning"&&laser.timer<=0){laser.state="firing";laser.timer=.48;}else if(laser.state==="firing"){const nx=-Math.sin(laser.angle),ny=Math.cos(laser.angle),distance=Math.abs((player.x-laser.x)*nx+(player.y-laser.y)*ny),along=(player.x-laser.x)*Math.cos(laser.angle)+(player.y-laser.y)*Math.sin(laser.angle);if(distance<laser.width*.5+player.radius*.72&&along>-player.radius&&along<laser.length+player.radius)killPlayerWithAntimatter();if(laser.timer<=0){laser.state="idle";laser.timer=laser.cycle;}}}
+  for(const laser of antimatterLasers){laser.timer-=dt;if(laser.state==="idle"&&laser.timer<=0){laser.state="warning";laser.timer=2.6;}else if(laser.state==="warning"&&laser.timer<=0){laser.state="firing";laser.timer=.36;}else if(laser.state==="firing"){const nx=-Math.sin(laser.angle),ny=Math.cos(laser.angle),distance=Math.abs((player.x-laser.x)*nx+(player.y-laser.y)*ny),along=(player.x-laser.x)*Math.cos(laser.angle)+(player.y-laser.y)*Math.sin(laser.angle);if(player.hit<=0&&distance<laser.width*.5+player.radius*.45&&along>-player.radius&&along<laser.length+player.radius)killPlayerWithAntimatter();if(laser.timer<=0){laser.state="idle";laser.timer=laser.cycle;}}}
 }
 function stageReadyForBreach(){
   if(performance.now()-stageStartedAt<4200)return false;
@@ -342,10 +349,10 @@ function stageReadyForBreach(){
 function update(dt){
   elapsed+=dt;
   comboTimer=Math.max(0,comboTimer-dt);if(comboTimer===0)feedCombo=0;
-  massDeltaTimer=Math.max(0,massDeltaTimer-dt);collapseLock=Math.max(0,collapseLock-dt);
+  massDeltaTimer=Math.max(0,massDeltaTimer-dt);collapseLock=Math.max(0,collapseLock-dt);hazardNoticeTimer=Math.max(0,hazardNoticeTimer-dt);
   player.pulse=Math.max(0,player.pulse-dt);
   if(stageTransition){transitionTimer=Math.max(0,transitionTimer-dt);if(transitionTimer===0)completeBreach();}
-  scaleVeilTimer=Math.max(0,scaleVeilTimer-dt);if(scaleVeilTimer===0&&!stageTransition)transitionCard.hidden=true;
+  scaleVeilTimer=Math.max(0,scaleVeilTimer-dt);if(scaleVeilTimer===0&&hazardNoticeTimer===0&&!stageTransition)transitionCard.hidden=true;
   let dx=(keys.has("d")||keys.has("arrowright")?1:0)-(keys.has("a")||keys.has("arrowleft")?1:0);
   let dy=(keys.has("s")||keys.has("arrowdown")?1:0)-(keys.has("w")||keys.has("arrowup")?1:0);
   if(touchMove.active){dx+=touchMove.x;dy+=touchMove.y;}
